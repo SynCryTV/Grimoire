@@ -5,7 +5,7 @@ GrimoireMurlokGearData["EVOKER"] = {
     { slot = "Head", item = { itemId = 271501, name = "Calamitous Echo's Magmashapers" }, source = "Murlok" },
     { slot = "Neck", item = { itemId = 268265, name = "Aqirbane Reliquary" }, source = "Murlok" },
     { slot = "Shoulders", item = { itemId = 271499, name = "Calamitous Echo's Sundered Peaks" }, source = "Murlok" },
-    { slot = "Back", item = { itemId = 239656, name = "Adherent's Silken Shroud" }, source = "Murlok" },
+    { slot = "Back", item = { itemId = 268253, name = "Silken Voodoo Drape" }, source = "Murlok" },
     { slot = "Chest", item = { itemId = 271504, name = "Searing Caldera of Calamity" }, source = "Murlok" },
     { slot = "Wrist", item = { itemId = 244584, name = "Farstrider's Plated Bracers" }, source = "Murlok" },
     { slot = "Hands", item = { itemId = 271502, name = "Calamitous Echo's Ebon Greathorns" }, source = "Murlok" },

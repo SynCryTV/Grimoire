@@ -3,10 +3,10 @@ GrimoireStatTargets = GrimoireStatTargets or {}
 GrimoireStatTargets["MAGE"] = GrimoireStatTargets["MAGE"] or {}
 
 GrimoireStatTargets["MAGE"]["arcane"] = GrimoireStatTargets["MAGE"]["arcane"] or {}
-GrimoireStatTargets["MAGE"]["arcane"]["Raid"] = { targets = { crit = 796, haste = 1032, mastery = 640, versatility = 543 }, samples = 70, source = "parses.gg Mythic (alle Bosse)" }
+GrimoireStatTargets["MAGE"]["arcane"]["Raid"] = { targets = { crit = 791, haste = 1036, mastery = 647, versatility = 539 }, samples = 71, source = "parses.gg Mythic (alle Bosse)" }
 
 GrimoireStatTargets["MAGE"]["fire"] = GrimoireStatTargets["MAGE"]["fire"] or {}
-GrimoireStatTargets["MAGE"]["fire"]["Raid"] = { targets = { crit = 110, haste = 1272, mastery = 750, versatility = 326 }, samples = 100, source = "Warcraft Logs Heroisch-Endboss", limited = true }
+GrimoireStatTargets["MAGE"]["fire"]["Raid"] = { targets = { crit = 111, haste = 1270, mastery = 752, versatility = 331 }, samples = 100, source = "Warcraft Logs Heroisch-Endboss", limited = true }
 
 GrimoireStatTargets["MAGE"]["frost"] = GrimoireStatTargets["MAGE"]["frost"] or {}
-GrimoireStatTargets["MAGE"]["frost"]["Raid"] = { targets = { crit = 982, haste = 541, mastery = 1040, versatility = 27 }, samples = 99, source = "Warcraft Logs Heroisch-Endboss", limited = true }
+GrimoireStatTargets["MAGE"]["frost"]["Raid"] = { targets = { crit = 976, haste = 538, mastery = 1044, versatility = 25 }, samples = 99, source = "Warcraft Logs Heroisch-Endboss", limited = true }

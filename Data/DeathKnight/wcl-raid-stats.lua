@@ -6,7 +6,7 @@ GrimoireStatTargets["DEATHKNIGHT"]["blood"] = GrimoireStatTargets["DEATHKNIGHT"]
 GrimoireStatTargets["DEATHKNIGHT"]["blood"]["Raid"] = { targets = { crit = 1000, haste = 712, mastery = 674, versatility = 580 }, samples = 63, source = "parses.gg Mythic (alle Bosse)" }
 
 GrimoireStatTargets["DEATHKNIGHT"]["frost"] = GrimoireStatTargets["DEATHKNIGHT"]["frost"] or {}
-GrimoireStatTargets["DEATHKNIGHT"]["frost"]["Raid"] = { targets = { crit = 1211, haste = 491, mastery = 1001, versatility = 0 }, samples = 100, source = "Warcraft Logs Heroisch-Endboss", limited = true }
+GrimoireStatTargets["DEATHKNIGHT"]["frost"]["Raid"] = { targets = { crit = 1186, haste = 493, mastery = 1000, versatility = 0 }, samples = 95, source = "Warcraft Logs Heroisch-Endboss", limited = true }
 
 GrimoireStatTargets["DEATHKNIGHT"]["unholy"] = GrimoireStatTargets["DEATHKNIGHT"]["unholy"] or {}
 GrimoireStatTargets["DEATHKNIGHT"]["unholy"]["Raid"] = { targets = { crit = 1066, haste = 443, mastery = 1062, versatility = 112 }, samples = 72, source = "parses.gg Mythic (alle Bosse)" }

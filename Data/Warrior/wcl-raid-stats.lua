@@ -6,7 +6,7 @@ GrimoireStatTargets["WARRIOR"]["arms"] = GrimoireStatTargets["WARRIOR"]["arms"] 
 GrimoireStatTargets["WARRIOR"]["arms"]["Raid"] = { targets = { crit = 1208, haste = 1016, mastery = 582, versatility = 120 }, samples = 50, source = "parses.gg Mythic (alle Bosse)" }
 
 GrimoireStatTargets["WARRIOR"]["fury"] = GrimoireStatTargets["WARRIOR"]["fury"] or {}
-GrimoireStatTargets["WARRIOR"]["fury"]["Raid"] = { targets = { crit = 661, haste = 915, mastery = 1107, versatility = 28 }, samples = 99, source = "Warcraft Logs Heroisch-Endboss", limited = true }
+GrimoireStatTargets["WARRIOR"]["fury"]["Raid"] = { targets = { crit = 673, haste = 919, mastery = 1075, versatility = 28 }, samples = 96, source = "Warcraft Logs Heroisch-Endboss", limited = true }
 
 GrimoireStatTargets["WARRIOR"]["protection"] = GrimoireStatTargets["WARRIOR"]["protection"] or {}
-GrimoireStatTargets["WARRIOR"]["protection"]["Raid"] = { targets = { crit = 894, haste = 1051, mastery = 428, versatility = 138 }, samples = 98, source = "Warcraft Logs Heroisch-Endboss", limited = true }
+GrimoireStatTargets["WARRIOR"]["protection"]["Raid"] = { targets = { crit = 886, haste = 1058, mastery = 429, versatility = 135 }, samples = 97, source = "Warcraft Logs Heroisch-Endboss", limited = true }

@@ -6,7 +6,7 @@ GrimoireStatTargets["HUNTER"]["beast-mastery"] = GrimoireStatTargets["HUNTER"]["
 GrimoireStatTargets["HUNTER"]["beast-mastery"]["Raid"] = { targets = { crit = 1029, haste = 612, mastery = 1204, versatility = 158 }, samples = 76, source = "parses.gg Mythic (alle Bosse)" }
 
 GrimoireStatTargets["HUNTER"]["marksmanship"] = GrimoireStatTargets["HUNTER"]["marksmanship"] or {}
-GrimoireStatTargets["HUNTER"]["marksmanship"]["Raid"] = { targets = { crit = 1459, haste = 188, mastery = 1053, versatility = 61 }, samples = 100, source = "Warcraft Logs Heroisch-Endboss", limited = true }
+GrimoireStatTargets["HUNTER"]["marksmanship"]["Raid"] = { targets = { crit = 1395, haste = 183, mastery = 1044, versatility = 65 }, samples = 94, source = "Warcraft Logs Heroisch-Endboss", limited = true }
 
 GrimoireStatTargets["HUNTER"]["survival"] = GrimoireStatTargets["HUNTER"]["survival"] or {}
-GrimoireStatTargets["HUNTER"]["survival"]["Raid"] = { targets = { crit = 769, haste = 610, mastery = 1304, versatility = 5 }, samples = 100, source = "Warcraft Logs Heroisch-Endboss", limited = true }
+GrimoireStatTargets["HUNTER"]["survival"]["Raid"] = { targets = { crit = 765, haste = 599, mastery = 1213, versatility = 6 }, samples = 90, source = "Warcraft Logs Heroisch-Endboss", limited = true }

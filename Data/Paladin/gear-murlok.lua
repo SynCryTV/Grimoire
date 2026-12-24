@@ -53,6 +53,5 @@ GrimoireMurlokGearData["PALADIN"] = {
     { slot = "Trinket", item = { itemId = 270175, name = "Voracious Heart of Ula'tek" }, source = "Murlok" },
     { slot = "Trinket", item = { itemId = 270173, name = "Zul'jin's Guillotine Technique" }, source = "Murlok" },
     { slot = "Main Hand", item = { itemId = 268213, name = "Maze-roa, Warlord's Fury" }, source = "Murlok" },
-    { slot = "Off Hand", item = { itemId = 268196, name = "Venom-Slashed Scuteward" }, source = "Murlok" },
   } },
 }

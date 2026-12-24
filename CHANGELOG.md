@@ -1,5 +1,11 @@
 # Änderungsverlauf
 
+## 5.5.5
+
+- Updated Mythic+ gear.
+- Updated Mythic+ stat targets.
+- Updated raid stat targets.
+
 ## 5.4.6
 
 - Lua-Fehler in der KeystoneLoot-BiS-Ansicht behoben: Die Slot-Erkennung verwendet jetzt C_Item.GetItemInfoInstant statt der entfernten globalen Funktion.

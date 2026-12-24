@@ -6,7 +6,7 @@ GrimoireStatTargets["PRIEST"]["discipline"] = GrimoireStatTargets["PRIEST"]["dis
 GrimoireStatTargets["PRIEST"]["discipline"]["Raid"] = { targets = { crit = 497, haste = 1311, mastery = 589, versatility = 48 }, samples = 100, source = "Warcraft Logs Heroisch-Endboss", limited = true }
 
 GrimoireStatTargets["PRIEST"]["holy"] = GrimoireStatTargets["PRIEST"]["holy"] or {}
-GrimoireStatTargets["PRIEST"]["holy"]["Raid"] = { targets = { crit = 853, haste = 741, mastery = 541, versatility = 175 }, samples = 100, source = "Warcraft Logs Heroisch-Endboss", limited = true }
+GrimoireStatTargets["PRIEST"]["holy"]["Raid"] = { targets = { crit = 855, haste = 741, mastery = 541, versatility = 173 }, samples = 100, source = "Warcraft Logs Heroisch-Endboss", limited = true }
 
 GrimoireStatTargets["PRIEST"]["shadow"] = GrimoireStatTargets["PRIEST"]["shadow"] or {}
-GrimoireStatTargets["PRIEST"]["shadow"]["Raid"] = { targets = { crit = 569, haste = 833, mastery = 1139, versatility = 0 }, samples = 100, source = "Warcraft Logs Heroisch-Endboss", limited = true }
+GrimoireStatTargets["PRIEST"]["shadow"]["Raid"] = { targets = { crit = 573, haste = 828, mastery = 1137, versatility = 0 }, samples = 98, source = "Warcraft Logs Heroisch-Endboss", limited = true }

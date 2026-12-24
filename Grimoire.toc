@@ -3,7 +3,7 @@
 ## Notes: PvE gear, stat priorities and targets, Omnium Folio, enchants, gems and consumables for every specialization.
 ## Notes-deDE: PvE-Ausrüstung, Werteprioritäten, Werteziele, Omnium Folio, Verzauberungen, Edelsteine und Verbrauchsgüter für jede Spezialisierung.
 ## Author: Ravyniel
-## Version: 5.5.4
+## Version: 5.5.5
 ## SavedVariables: GrimoireDB
 ## SavedVariablesPerCharacter: GrimoireCharDB
 ## IconTexture: Interface\AddOns\Grimoire\icon

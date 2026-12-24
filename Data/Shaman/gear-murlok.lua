@@ -47,7 +47,7 @@ GrimoireMurlokGearData["SHAMAN"] = {
     { slot = "Hands", item = { itemId = 271484, name = "Hexing Grips of the Ophidian Oracle" }, source = "Murlok" },
     { slot = "Waist", item = { itemId = 268216, name = "Cursed Reliquary Cincture" }, source = "Murlok" },
     { slot = "Legs", item = { itemId = 271482, name = "Leggings of the Ophidian Oracle" }, source = "Murlok" },
-    { slot = "Feet", item = { itemId = 271440, name = "Greaves of the Noxious Depths" }, source = "Murlok" },
+    { slot = "Feet", item = { itemId = 244577, name = "Farstrider's Razor Talons" }, source = "Murlok" },
     { slot = "Ring", item = { itemId = 268252, name = "Apex Brute's Claw Ring" }, source = "Murlok" },
     { slot = "Ring", item = { itemId = 272148, name = "Anguine Gyre" }, source = "Murlok" },
     { slot = "Trinket", item = { itemId = 270162, name = "Soulcoiler Ritual Vessel" }, source = "Murlok" },

@@ -2,9 +2,19 @@
 
 ## 5.5.5
 
-- Updated Mythic+ gear.
-- Updated Mythic+ stat targets.
-- Updated raid stat targets.
+### Gear and stat targets
+
+- Refreshed Mythic+ gear recommendations and stat targets for Mythic+ and raids.
+- Omnium Folio now shows all seven runes for every spec. Frost Death Knights can see the alternative directly below rune 4. Hover anywhere on a row for details.
+- BiS drop alerts follow your active spec while you browse other specs. Fixed weapon placements for Frost Death Knights and Fury Warriors and added the missing one-handed weapon for Brewmaster Monks.
+- Grimoire now detects your active Hero Talent more reliably and shows when both trees share a stat priority.
+
+### Auction House and interface
+
+- The Guide and Auction House now use the same enchant, gem and consumable recommendations. When KeystoneLoot has no gems listed, both views show Wowhead's picks.
+- Auctionator shopping lists are now separate for each class, spec and category.
+- Fixed English stat ranks in item tooltips, improved Group Finder translations and fixed minimap button dragging.
+- Improved handling of restricted combat values and cooldowns in WoW Retail 12.1.7.
 
 ## 5.4.6
 

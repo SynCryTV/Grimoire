@@ -1,51 +1,73 @@
 name: Auto Release
 
-# Laeuft bei jedem Push auf main/master. Liest die Versionsnummer direkt aus
-# der .toc (dieselbe, die scraper/run_all.py automatisiert pflegt) und
-# erstellt/aktualisiert einen GitHub Release mit genau diesem Tag + einem
-# gezippten Addon-Ordner als Anhang. WowUp erkennt neue Releases automatisch.
-
 on:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
+    paths-ignore: ['.github/**', 'README.md', 'CHANGELOG.md', 'GRIMOIRE_SPEC.md']
+  release:
+    types: [published]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: grimoire-release
+  cancel-in-progress: false
 
 jobs:
   release:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.build.outputs.tag }}
     steps:
-      - name: Repo auschecken
-        uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Version aus .toc lesen
-        id: version
+      - name: Build a new version with its own changelog
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          TOC_FILE=$(ls *.toc | head -n 1)
-          VERSION=$(grep -oP '(?<=## Version:).*' "$TOC_FILE" | tr -d '\r' | xargs)
-          echo "Gefundene Version: $VERSION"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Addon zippen
-        run: |
+          set -euo pipefail
+          tag=$(python3 .github/publish.py notes)
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists. Bump Grimoire.toc for a new build."
+            exit 0
+          fi
           mkdir -p build/Grimoire
           rsync -a --exclude='.git' --exclude='.github' --exclude='build' ./ build/Grimoire/
-          cd build
-          zip -r "Grimoire-v${{ steps.version.outputs.version }}.zip" Grimoire
+          (cd build && zip -qr "Grimoire-$tag.zip" Grimoire)
+          gh release create "$tag" "build/Grimoire-$tag.zip" --target "$GITHUB_SHA" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - name: Release erstellen/aktualisieren
-        uses: softprops/action-gh-release@v2
+  curseforge:
+    needs: release
+    # Releases made with GITHUB_TOKEN don't fire a second workflow. Use this job
+    # directly for pushes, and the published event for releases made on GitHub.
+    if: >-
+      always() && !cancelled() && github.repository == 'SynCryTV/Grimoire' &&
+      ((needs.release.result == 'success' && needs.release.outputs.tag != '') ||
+       (github.event_name == 'release' && !github.event.release.prerelease) ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          tag_name: v${{ steps.version.outputs.version }}
-          name: v${{ steps.version.outputs.version }}
-          files: build/Grimoire-v${{ steps.version.outputs.version }}.zip
-          body_path: CHANGELOG.md
-          generate_release_notes: true
-          draft: false
-          prerelease: false
-          make_latest: true
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - name: Sync the latest stable GitHub ZIP and release notes to CurseForge
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+          EXPECTED_TAG: ${{ needs.release.outputs.tag || github.event.release.tag_name }}
+        run: python3 .github/publish.py upload

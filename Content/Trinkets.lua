@@ -792,13 +792,19 @@ G.RegisterOnSelectionChanged(Refresh)
 -- Trinket-Tierdaten vorkommt.
 -- ============================================================
 
+local function IsSecret(value)
+    return issecretvalue and issecretvalue(value)
+end
+
 local function GetTooltipItemID(tooltip, tooltipData)
+    if IsSecret(tooltipData) or (tooltipData and IsSecret(tooltipData.id)) then return nil end
     if tooltipData and type(tooltipData.id) == "number" then
         return tooltipData.id
     end
 
     if TooltipUtil and TooltipUtil.GetDisplayedItem then
         local first, second = TooltipUtil.GetDisplayedItem(tooltip)
+        if IsSecret(first) or IsSecret(second) then return nil end
         if type(first) == "number" then
             return first
         end
@@ -810,6 +816,7 @@ local function GetTooltipItemID(tooltip, tooltipData)
 
     if tooltip and tooltip.GetItem then
         local _, itemLink = tooltip:GetItem()
+        if IsSecret(itemLink) then return nil end
         if itemLink then
             local itemID = C_Item.GetItemInfoInstant(itemLink)
             if itemID then return itemID end
@@ -818,6 +825,7 @@ local function GetTooltipItemID(tooltip, tooltipData)
 
     if tooltip and tooltip.GetTooltipData then
         local data = tooltip:GetTooltipData()
+        if IsSecret(data) or (data and (IsSecret(data.id) or IsSecret(data.hyperlink))) then return nil end
         if data then
             if type(data.id) == "number" then
                 return data.id
@@ -839,7 +847,7 @@ local function TooltipAlreadyHasBestGear(tooltip)
     for i = 1, tooltip:NumLines() do
         local left = _G[tooltipName .. "TextLeft" .. i]
         local text = left and left:GetText()
-        if text == "Beste Ausrüstung" or text == "Persönliches S+-Tier" then
+        if not IsSecret(text) and (text == G.L("Beste Ausrüstung") or text == G.L("Persönliches S+-Tier")) then
             return true
         end
     end
@@ -908,7 +916,7 @@ end
 
 local function OnTooltipTrinket(tooltip, tooltipData)
     local itemID = GetTooltipItemID(tooltip, tooltipData)
-    if not itemID then return end
+    if IsSecret(itemID) or not itemID then return end
 
     local personal = IsPersonalSTier(itemID)
         and (not G.db or G.db.showPersonalTrinketSTierInTooltips ~= false)
@@ -937,7 +945,7 @@ local function OnTooltipTrinket(tooltip, tooltipData)
             )
         else
             tooltip:AddDoubleLine(
-                "Persönlich markiert",
+                G.L("Persönlich markiert"),
                 "S+",
                 pr, pg, pb,
                 pr, pg, pb

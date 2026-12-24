@@ -63,24 +63,29 @@ button:SetScript("OnClick", function()
     end
 end)
 
-button:SetScript("OnDragStart", function(self)
-    self.dragging = true
-end)
-
-button:SetScript("OnDragStop", function(self)
-    self.dragging = nil
-    self.suppressClick = true
-end)
-
-button:SetScript("OnUpdate", function(self)
-    if not self.dragging then return end
-
+local function UpdateDragPosition()
     local centerX, centerY = Minimap:GetCenter()
+    if not centerX or not centerY then return end
     local cursorX, cursorY = GetCursorPosition()
-    local scale = UIParent:GetEffectiveScale()
+    local scale = Minimap:GetEffectiveScale()
     cursorX, cursorY = cursorX / scale, cursorY / scale
     SetAngle(math.deg(math.atan2(cursorY - centerY, cursorX - centerX)))
     UpdatePosition()
+end
+
+button:SetScript("OnMouseDown", function(self)
+    self.suppressClick = nil
+end)
+button:SetScript("OnDragStart", function(self)
+    self.suppressClick = true
+    self:SetScript("OnUpdate", UpdateDragPosition)
+end)
+button:SetScript("OnDragStop", function(self)
+    self:SetScript("OnUpdate", nil)
+end)
+button:SetScript("OnHide", function(self)
+    self:SetScript("OnUpdate", nil)
+    self.suppressClick = nil
 end)
 
 button:SetScript("OnEnter", function(self)

@@ -1,6 +1,7 @@
-## Interface: 120105
+## Interface: 120107
 ## Title: Grimoire
-## Notes: Best-in-Slot, Werteprioritäten, Werteziele, Omnium Folio sowie Enchants, Gems und Verbrauchsgüter für jede Spec. Deutsch, PvE, automatisch aktuell. Version 5.4.1: Geschützte Kampfwerte sicher abfangen.
+## Notes: PvE gear, stat priorities and targets, Omnium Folio, enchants, gems and consumables for every specialization.
+## Notes-deDE: PvE-Ausrüstung, Werteprioritäten, Werteziele, Omnium Folio, Verzauberungen, Edelsteine und Verbrauchsgüter für jede Spezialisierung.
 ## Author: Ravyniel
 ## Version: 5.5.4
 ## SavedVariables: GrimoireDB

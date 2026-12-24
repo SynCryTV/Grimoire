@@ -119,7 +119,7 @@ dataWarning:SetScript("OnEnter", function(self)
     GameTooltip:SetText(L("Begrenzte Raid-Daten"), 1.0, 0.78, 0.12)
     GameTooltip:AddLine(G.L(" "))
     GameTooltip:AddLine(
-        L("Für diese Spec lagen noch nicht genug Mythic-Parse-Samples vor. Die Werteziele verwenden deshalb vorläufig Daten vom heroischen Endboss und können ungenauer sein."),
+        L("Für diese Spec fehlen verlässliche Mythic-Daten. Die Werteziele basieren auf heroischen Logs und können ungenauer sein."),
         0.9, 0.9, 0.9, true
     )
     if self.samples > 0 then
@@ -201,16 +201,12 @@ local function RenderRows(snapshot, yOffset)
 
             -- Falls Blizzard für einen Ratingtyp temporär noch keinen Wert
             -- liefert, nicht fälschlich "0" anzeigen.
-            if current == nil then
-                current = 0
-            end
-
-            local kind = ClassifyDelta(current, target)
-            local color = DELTA_COLORS[kind]
+            local color = current and DELTA_COLORS[ClassifyDelta(current, target)] or { 0.65, 0.65, 0.65 }
 
             row.label:SetText(G.L(STAT_LABELS[statKey] or statKey))
-            row.valueText:SetText(G.L(string.format("%d / %d", current, target)))
+            row.valueText:SetText(string.format("%s / %d", current or "–", target))
             row.valueText:SetTextColor(color[1], color[2], color[3])
+            current = current or 0
 
             -- StatusBars benötigen einen positiven Maximalwert. Bei einem
             -- expliziten 0-Ziel bleibt die Zielmarke links, der Balken zeigt
@@ -340,6 +336,9 @@ G.SetGuideSectionBody("statTargets", body)
 
 G.RegisterOnDatabaseReady(Refresh)
 G.RegisterOnSelectionChanged(function() Refresh() end)
+G.RegisterOnActiveTabChanged(function(tabKey)
+    if tabKey == "guide" then Refresh() end
+end)
 
 local combatWatcher = CreateFrame("Frame")
 combatWatcher:RegisterEvent("PLAYER_REGEN_ENABLED")

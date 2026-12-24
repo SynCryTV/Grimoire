@@ -37,236 +37,8 @@ local function SaveAuctionHouseView()
     G.db.auctionHouseView.context = selectedKeystoneContext
 end
 
-local CONSUMABLE_SLOT_NAMES = {
-    ["flask"] = true,
-    ["combat potion"] = true,
-    ["health potion"] = true,
-    ["invisibility potion"] = true,
-    ["invisiblity potion"] = true,
-    ["weapon buff"] = true,
-    ["weapon oil"] = true,
-    ["augment rune"] = true,
-    ["food"] = true,
-}
-
-local SLOT_LABELS = {
-    helm = "Helm",
-    head = "Helm",
-    shoulders = "Schultern",
-    shoulder = "Schultern",
-    chest = "Brust",
-    wrist = "Handgelenke",
-    bracer = "Handgelenke",
-    bracers = "Handgelenke",
-    legs = "Beine",
-    feet = "Füße",
-    boots = "Füße",
-    ring = "Ring",
-    weapon = "Waffe",
-    ["weapon (2h)"] = "Waffe",
-    ["weapons (1h)"] = "Waffe",
-    ["weapons (2h & dual-wield)"] = "Waffe",
-    ["main hand"] = "Waffe",
-    ["off hand"] = "Nebenhand",
-
-    flask = "Fläschchen",
-    ["combat potion"] = "Kampftrank",
-    ["health potion"] = "Heiltrank",
-    ["invisibility potion"] = "Unsichtbarkeitstrank",
-    ["invisiblity potion"] = "Unsichtbarkeitstrank",
-    ["weapon buff"] = "Waffenverstärkung",
-    ["weapon oil"] = "Waffenverstärkung",
-    ["augment rune"] = "Verstärkungsrune",
-    food = "Essen",
-}
-
-local FIXED_CONSUMABLES = {
-    {
-        label = "Vantusrune",
-        item = { itemId = 272195, name = "Vantus Rune: Tides" },
-    },
-    {
-        label = "Heiltrank",
-        item = { itemId = 271884, name = "Concentrated Silvermoon Health Potion" },
-    },
-    {
-        label = "Unsichtbarkeitstrank",
-        item = { itemId = 241303, name = "Void-Shrouded Tincture" },
-    },
-}
-
-local function NormalizeSlotLabel(slot)
-    if not slot then return "" end
-    return SLOT_LABELS[slot:lower()] or slot
-end
-
-local function NormalizeSlotKey(slot)
-    if not slot then return "" end
-    local key = slot:lower()
-    key = key:gsub("^%s+", ""):gsub("%s+$", "")
-
-    local aliases = {
-        ["shoulder"] = "shoulders",
-        ["shoulders"] = "shoulders",
-        ["boot"] = "feet",
-        ["boots"] = "feet",
-        ["feet"] = "feet",
-        ["helm"] = "head",
-        ["head"] = "head",
-        ["bracer"] = "wrist",
-        ["bracers"] = "wrist",
-        ["wrist"] = "wrist",
-        ["weapon (2h & dual-wield)"] = "weapon",
-        ["weapon (2h)"] = "weapon",
-        ["weapons (1h)"] = "weapon",
-        ["main hand"] = "weapon",
-    }
-
-    return aliases[key] or key
-end
-
-local function NormalizeDynamicConsumableLabel(label, key)
-    local raw = tostring(label or key or "")
-    raw = raw:gsub("^extra_", "")
-    raw = raw:gsub("_", " ")
-    raw = raw:gsub("%s+%d+$", "")
-    raw = raw:gsub("^%s+", ""):gsub("%s+$", "")
-
-    local lower = raw:lower()
-    local aliases = {
-        ["flask"] = "Fläschchen",
-        ["phial"] = "Fläschchen",
-        ["combat potion"] = "Kampftrank",
-        ["health potion"] = "Heiltrank",
-        ["healing potion"] = "Heiltrank",
-        ["invisibility potion"] = "Unsichtbarkeitstrank",
-        ["invisiblity potion"] = "Unsichtbarkeitstrank",
-        ["weapon buff"] = "Waffenverstärkung",
-        ["weapon oil"] = "Waffenverstärkung",
-        ["augment rune"] = "Verstärkungsrune",
-        ["food"] = "Essen",
-        ["group feast"] = "Essen",
-    }
-
-    if aliases[lower] then
-        return aliases[lower]
-    end
-
-    if label and label ~= "" and not tostring(label):match("^extra_") then
-        return NormalizeSlotLabel(tostring(label):gsub("%s+%d+$", ""))
-    end
-
-    if raw == "" then return "Verbrauchsgut" end
-    return raw:gsub("^%l", string.upper)
-end
-
-local function AddConsumable(out, label, item)
-    if not item or not item.itemId then return end
-    for _, existing in ipairs(out) do
-        if existing.item.itemId == item.itemId then
-            return
-        end
-    end
-    out[#out + 1] = { label = label, item = item }
-end
-
-local function CollectEnchantEntries(specData)
-    local out, seen = {}, {}
-    if not specData then return out end
-
-    for _, entry in ipairs(specData.enchants or {}) do
-        local rawSlot = entry.slot or ""
-        local slotLower = rawSlot:lower()
-
-        if not CONSUMABLE_SLOT_NAMES[slotLower] and entry.best and entry.best.itemId then
-            local slotKey = NormalizeSlotKey(rawSlot)
-            local uniqueKey = slotKey .. ":" .. tostring(entry.best.itemId)
-            if not seen[uniqueKey] then
-                seen[uniqueKey] = true
-                out[#out + 1] = {
-                    label = NormalizeSlotLabel(slotKey),
-                    item = entry.best,
-                }
-            end
-        end
-    end
-
-    return out
-end
-
-local function CollectGemEntries(specData)
-    local out = {}
-    local gems = specData and specData.gems
-    if not gems then return out end
-
-    if gems.primary and gems.primary.itemId then
-        out[#out + 1] = { label = "Primär", item = gems.primary }
-    end
-
-    for _, gem in ipairs(gems.secondary or {}) do
-        if gem.itemId then
-            out[#out + 1] = { label = "Sekundär", item = gem }
-        end
-    end
-
-    return out
-end
-
-local function CollectConsumableEntries(specData)
-    local out = {}
-    if not specData then return out end
-
-    local c = specData.consumables or {}
-    local handledKeys = {}
-
-    local function AddFromKey(key, label)
-        local item = c[key]
-        if item and item.itemId then
-            AddConsumable(out, label, item)
-            handledKeys[key] = true
-        end
-    end
-
-    AddFromKey("flask", "Fläschchen")
-    AddFromKey("combatPotion", "Kampftrank")
-    AddFromKey("healthPotion", "Heiltrank")
-    AddFromKey("invisibilityPotion", "Unsichtbarkeitstrank")
-    AddFromKey("weaponBuff", "Waffenverstärkung")
-    AddFromKey("augmentRune", "Verstärkungsrune")
-    AddFromKey("food", "Essen")
-
-    local extraKeys = {}
-    for key, item in pairs(c) do
-        if not handledKeys[key] and type(item) == "table" and item.itemId then
-            extraKeys[#extraKeys + 1] = key
-        end
-    end
-    table.sort(extraKeys)
-
-    for _, key in ipairs(extraKeys) do
-        local item = c[key]
-        AddConsumable(out, NormalizeDynamicConsumableLabel(item.label, key), item)
-    end
-
-    for _, entry in ipairs(specData.enchants or {}) do
-        local slotLower = entry.slot and entry.slot:lower()
-        if CONSUMABLE_SLOT_NAMES[slotLower] and entry.best and entry.best.itemId then
-            AddConsumable(out, NormalizeSlotLabel(entry.slot), entry.best)
-        end
-    end
-
-    for _, fixed in ipairs(FIXED_CONSUMABLES) do
-        AddConsumable(out, fixed.label, fixed.item)
-    end
-
-    return out
-end
-
-local SECTION_DEFS = {
-    { key = "enchants", title = "Verzauberungen", collector = CollectEnchantEntries },
-    { key = "gems", title = "Edelsteine", collector = CollectGemEntries },
-    { key = "consumables", title = "Verbrauchsgüter", collector = CollectConsumableEntries },
-}
+-- Gleiche Filter, Kategorien und festen Verbrauchsgüter wie im normalen Tab.
+local SECTION_DEFS = G.EnhancementSections
 
 -- ============================================================================
 -- Blizzard-AH Suche
@@ -550,14 +322,6 @@ local function FavoriteEntries(entries)
     return added, already, failed
 end
 
-local function GetSelectedSpecDisplayNameAH()
-    local name
-    if G.GetSpecInfo and selectedClass and selectedSpec then
-        name = G.GetSpecInfo(selectedClass, selectedSpec)
-    end
-    return name or selectedSpec or "Unbekannt"
-end
-
 local function BuildLocalizedAuctionatorItems(entries, callback)
     local itemIDs = {}
     local items = {}
@@ -613,17 +377,12 @@ local function SendEntriesToAuctionator(sectionTitle, entries, notify)
         return
     end
 
+    local listName = G.BuildAuctionatorListName(selectedClass, selectedSpec, sectionTitle)
     BuildLocalizedAuctionatorItems(entries, function(items)
         if #items == 0 then
             if notify then notify("Itemnamen konnten nicht geladen werden.") end
             return
         end
-
-        local listName =
-            "Grimoire - "
-            .. GetSelectedSpecDisplayNameAH()
-            .. " - "
-            .. sectionTitle
 
         local manager = Auctionator.Shopping.ListManager
 
@@ -1007,47 +766,8 @@ for _, def in ipairs(SECTION_DEFS) do
     CreateSection(def)
 end
 
-local function GetWowheadSpecData()
-    local classData = selectedClass and GrimoireGearData and GrimoireGearData[selectedClass]
-    return classData and selectedSpec and classData[selectedSpec]
-end
-
-local function GetSelectedSpecData()
-    local wowhead = GetWowheadSpecData()
-    if selectedSource ~= "keystoneloot" then return wowhead end
-
-    local classData = selectedClass and GrimoireKeystoneLootData and GrimoireKeystoneLootData[selectedClass]
-    local keystone = classData and selectedSpec and classData[selectedSpec]
-    if not keystone then return wowhead end
-
-    local list
-    for _, candidate in ipairs(keystone.lists or {}) do
-        if candidate.label == selectedKeystoneContext then
-            list = candidate
-            break
-        end
-    end
-    list = list or (keystone.lists and keystone.lists[1])
-
-    local gems, seen = {}, {}
-    for _, entry in ipairs((list and list.slots) or {}) do
-        for _, itemID in ipairs(entry.gems or {}) do
-            if not seen[itemID] then
-                seen[itemID] = true
-                gems[#gems + 1] = { itemId = itemID }
-            end
-        end
-    end
-
-    return {
-        gems = { secondary = gems },
-        enchants = wowhead and wowhead.enchants or {},
-        consumables = wowhead and wowhead.consumables or {},
-    }
-end
-
 local function RefreshContent()
-    local specData = GetSelectedSpecData()
+    local specData = G.GetEnhancementData(selectedClass, selectedSpec, selectedSource, selectedKeystoneContext)
     local y = 0
 
     for _, entry in ipairs(sections) do
@@ -1163,17 +883,12 @@ local function EnsureSelection()
     end
 end
 
--- Die gespeicherte AH-Auswahl kann von einem parallel laufenden WoW-Client
--- stammen. Beim Öffnen daher immer die tatsächlich aktive Klasse/Spec dieses
--- Clients übernehmen. ResetSelectionToOwnSpec aktualisiert zugleich den
--- Hero-Talent-Abgleich der normalen Grimoire-Ansicht.
+-- Beim Öffnen die tatsächlich gespielte Spec verwenden. Eine manuelle
+-- Auswahl im Guide bleibt dabei unberührt.
 local function ResetAuctionHouseSelectionToOwnSpec()
-    if G.ResetSelectionToOwnSpec then
-        G.ResetSelectionToOwnSpec()
-    end
-
-    selectedClass = G.GetSelectedClass and G.GetSelectedClass() or nil
-    selectedSpec = G.GetSelectedSpec and G.GetSelectedSpec() or nil
+    local _, classToken = UnitClass("player")
+    selectedClass = classToken
+    selectedSpec = G.GetOwnSpecKey()
 end
 
 local function RefreshDropdowns()
@@ -1190,6 +905,7 @@ local function RefreshDropdowns()
     local specMarkup = G.GetSpecIconMarkup and G.GetSpecIconMarkup(specIcon, 16) or ""
     specDropdown:SetText(G.L(specMarkup .. (specName or selectedSpec or "Spec")))
 
+    local _, context, fallback = G.GetEnhancementData(selectedClass, selectedSpec, selectedSource, selectedKeystoneContext)
     sourceDropdown:SetText(G.L(selectedSource == "keystoneloot" and "KeystoneLoot" or "Wowhead"))
     sourceDropdown:SetupMenu(function(_, rootDescription)
         rootDescription:CreateRadio("Wowhead", function() return selectedSource == "wowhead" end, function()
@@ -1208,9 +924,9 @@ local function RefreshDropdowns()
             local data = GrimoireKeystoneLootData and GrimoireKeystoneLootData[selectedClass] and GrimoireKeystoneLootData[selectedClass][selectedSpec]
             if data and data.lists then
                 rootDescription:CreateDivider()
-                rootDescription:CreateTitle("KeystoneLoot-Kontext")
+                rootDescription:CreateTitle(G.L("KeystoneLoot-Kontext"))
                 for _, list in ipairs(data.lists) do
-                    rootDescription:CreateRadio(list.label, function() return selectedKeystoneContext == list.label end, function()
+                    rootDescription:CreateRadio(list.label, function() return context == list.label end, function()
                         selectedKeystoneContext = list.label
                         SaveAuctionHouseView()
                         RefreshDropdowns()
@@ -1222,17 +938,14 @@ local function RefreshDropdowns()
     end)
     if selectedSource == "keystoneloot" then
         local data = GrimoireKeystoneLootData and GrimoireKeystoneLootData[selectedClass] and GrimoireKeystoneLootData[selectedClass][selectedSpec]
-        local providerUpdated = data and data.updated or "unbekannt"
+        local providerUpdated = data and data.updated and data.updated:sub(1, 10) or G.L("Unbekannt")
         -- Der KeystoneLoot-Zeitstempel stammt von deren API und bedeutet
         -- nicht, wann Grimoire die Daten zuletzt importiert hat. Beide Werte
         -- anzeigen, damit ein täglich erfolgreicher Scraper-Lauf nicht wie
         -- veraltete AH-Daten aussieht.
-        local importedAt = Grimoire_LastScrape or "unbekannt"
-        sourceHint:SetText(G.L(
-            "Gems: " .. selectedKeystoneContext
-            .. " • Import: " .. importedAt
-            .. " • KeystoneLoot-API: " .. providerUpdated
-        ))
+        local importedAt = Grimoire_LastScrape or G.L("Unbekannt")
+        local dates = "Import " .. importedAt .. " • API " .. providerUpdated
+        sourceHint:SetText(G.GetGemSourceHint(context, fallback) .. "\n" .. dates)
     else
         sourceHint:SetText(G.L("VZ, Edelsteine, Flask und Food: Wowhead"))
     end
@@ -1258,7 +971,7 @@ local function RefreshDropdowns()
     specDropdown:SetupMenu(function(_, rootDescription)
         local specs = G.SPEC_KEYS and G.SPEC_KEYS[selectedClass] or {}
         for _, specKey in ipairs(specs) do
-            local name, icon = G.GetSpecInfo and G.GetSpecInfo(selectedClass, specKey)
+            local name, icon = G.GetSpecInfo(selectedClass, specKey)
             rootDescription:CreateRadio(
                 (G.GetSpecIconMarkup and G.GetSpecIconMarkup(icon, 16) or "") .. (name or specKey),
                 function() return selectedSpec == specKey end,

@@ -189,7 +189,7 @@ popupTitle:SetText(G.L("Grimoire – Quellen"))
 
 local popupHint = sourcePopup:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 popupHint:SetPoint("TOPLEFT", popupTitle, "BOTTOMLEFT", 0, -5)
-popupHint:SetText(G.L("Quelle anklicken → URL markieren → Strg+C im Browser einfügen"))
+popupHint:SetText(G.L("Quelle anklicken → Strg+C → im Browser mit Strg+V einfügen"))
 
 local popupClose = CreateFrame("Button", nil, sourcePopup, "UIPanelCloseButton")
 popupClose:SetPoint("TOPRIGHT", 1, 1)
@@ -204,18 +204,19 @@ urlBox:SetFontObject("GameFontHighlight")
 urlBox:SetJustifyH("LEFT")
 
 local SOURCES = {
-    { name = "Wowhead", url = "https://www.wowhead.com/", note = "Guides, kaufbare VZ-Items und Verbrauchsgüter" },
+    { name = "Wowhead", url = "https://www.wowhead.com/", note = "BiS, Folio, Schmuckstücke, VZ, Sockel und Verbrauchsgüter" },
     { name = "Icy Veins", url = "https://www.icy-veins.com/wow/", note = "PvE-Guides und BiS-Listen" },
     { name = "Murlok", url = "https://murlok.io/", note = "Mythic+-BiS und M+-Werteziele" },
-    { name = "KeystoneLoot", url = "https://keystoneloot.io/", note = "BiS, Gems, aktuelle Wertepriorität und Heldentalent-Empfehlungen" },
-    { name = "Warcraft Logs", url = "https://www.warcraftlogs.com/", note = "Raid-Werteziele aus Ranking-Daten" },
+    { name = "KeystoneLoot", url = "https://keystoneloot.io/", note = "BiS, Sockel, Wertepriorität und Heldentalente" },
+    { name = "parses.gg", url = "https://parses.gg/", note = "Mythische Raid-Werteziele" },
+    { name = "Warcraft Logs", url = "https://www.warcraftlogs.com/", note = "Heroische Raid-Werteziele bei fehlenden Mythic-Daten" },
     { name = "Blizzard", url = "https://develop.battle.net/", note = "Item-Tooltips und Spielinformationen" },
 }
 
 for index, source in ipairs(SOURCES) do
     local button = CreateFrame("Button", nil, sourcePopup, "UIPanelButtonTemplate")
     button:SetSize(112, 22)
-    button:SetPoint("TOPLEFT", sourcePopup, "TOPLEFT", 14, -48 - ((index - 1) * 33))
+    button:SetPoint("TOPLEFT", sourcePopup, "TOPLEFT", 14, -48 - ((index - 1) * 30))
     button:SetText(G.L(source.name))
     button:SetScript("OnClick", function()
         urlBox:SetText(G.L(source.url))

@@ -276,6 +276,7 @@ local SLOT_LABELS = {
     wrist = "Handgelenke",
     bracer = "Handgelenke",
     bracers = "Handgelenke",
+    belt = "Taille",
     legs = "Beine",
     feet = "Füße",
     boots = "Füße",
@@ -320,53 +321,47 @@ local function SetItemQuality(fontString, item)
     fontString:SetTextColor(1, 1, 1)
 end
 
-local function GetWowheadSpecData()
-    local classToken = G.GetSelectedClass and G.GetSelectedClass()
-    local specKey = G.GetSelectedSpec and G.GetSelectedSpec()
-    local classData = classToken and GrimoireGearData and GrimoireGearData[classToken]
-    return classData and specKey and classData[specKey]
-end
+function G.GetEnhancementData(classToken, specKey, source, requestedContext)
+    local classData = GrimoireGearData and GrimoireGearData[classToken]
+    local wowhead = classData and classData[specKey]
+    if source ~= "keystoneloot" then return wowhead end
 
-local function GetSpecData()
-    local wowhead = GetWowheadSpecData()
-    if selectedSource ~= "keystoneloot" then return wowhead end
-
-    local classToken = G.GetSelectedClass and G.GetSelectedClass()
-    local specKey = G.GetSelectedSpec and G.GetSelectedSpec()
-    local classData = classToken and GrimoireKeystoneLootData and GrimoireKeystoneLootData[classToken]
-    local keystone = classData and specKey and classData[specKey]
-    if not keystone then return wowhead end
-
-    local list
-    for _, candidate in ipairs(keystone.lists or {}) do
-        if candidate.label == selectedKeystoneContext then
+    local keystoneClass = GrimoireKeystoneLootData and GrimoireKeystoneLootData[classToken]
+    local keystone = keystoneClass and keystoneClass[specKey]
+    local lists = keystone and keystone.lists or {}
+    local list = lists[1]
+    for _, candidate in ipairs(lists) do
+        if candidate.label == requestedContext then
             list = candidate
             break
         end
     end
-    list = list or (keystone.lists and keystone.lists[1])
 
+    -- Beide Fenster nutzen dieselben kaufbaren Items und zeigen die tatsächliche
+    -- Quelle an. Die meisten KeystoneLoot-Listen enthalten keine Sockelsteine.
     local gems, seen = {}, {}
-    for _, entry in ipairs((list and list.slots) or {}) do
-        -- Nicht nur Tier 3: Die API liefert bei Alternativen häufig einen
-        -- niedrigeren Tier-Wert. Alle unterschiedlichen Edelsteine der
-        -- gewählten Liste sollen deshalb sichtbar und kaufbar sein.
+    for _, entry in ipairs(list and list.slots or {}) do
         for _, itemID in ipairs(entry.gems or {}) do
-            if not seen[itemID] then
+            if itemID > 0 and not seen[itemID] then
                 seen[itemID] = true
                 gems[#gems + 1] = { itemId = itemID }
             end
         end
     end
-
-    -- KeystoneLoot führt keine kaufbaren VZ-Item-IDs oder Verbrauchsgüter.
-    -- Beide Listen werden bewusst von Wowhead übernommen, damit die
-    -- Auktionshaus-Exportfunktion weiterhin korrekte kaufbare Items erhält.
+    local context = list and list.label
+    if #gems == 0 then return wowhead, context, true end
     return {
         gems = { secondary = gems },
         enchants = wowhead and wowhead.enchants or {},
         consumables = wowhead and wowhead.consumables or {},
-    }
+    }, context, false
+end
+
+function G.GetGemSourceHint(context, fallback)
+    if fallback then
+        return G.L("Edelsteine") .. " · " .. G.L("Ersatz von Wowhead")
+    end
+    return string.format(G.L("KeystoneLoot (%s)"), context)
 end
 
 local function NormalizeSlotKey(slot)
@@ -435,6 +430,9 @@ local function CollectGemEntries(specData)
             label = "Primär",
             item = gems.primary,
         }
+    end
+    for _, gem in ipairs(gems.alternatives or {}) do
+        if gem.itemId then out[#out + 1] = { label = "Alternative", item = gem } end
     end
 
     for _, gem in ipairs(gems.secondary or {}) do
@@ -515,6 +513,18 @@ local function NormalizeDynamicConsumableLabel(label, key)
         ["flask"] = "Fläschchen",
         ["phial"] = "Fläschchen",
         ["combat potion"] = "Kampftrank",
+        ["combatpotion"] = "Kampftrank",
+        ["statspotion"] = "Attributstrank",
+        ["stats potion"] = "Attributstrank",
+        ["mana potion"] = "Manatrank",
+        ["healthpotion"] = "Heiltrank",
+        ["invisibilitypotion"] = "Unsichtbarkeitstrank",
+        ["weaponbuff"] = "Waffenverstärkung",
+        ["augmentrune"] = "Verstärkungsrune",
+        ["personal food"] = "Essen",
+        ["food feast"] = "Festmahl",
+        ["food personal"] = "Essen",
+        ["tea"] = "Tee",
         ["health potion"] = "Heiltrank",
         ["healing potion"] = "Heiltrank",
         ["invisibility potion"] = "Unsichtbarkeitstrank",
@@ -605,22 +615,10 @@ local function CollectConsumableEntries(specData)
 end
 
 
-local function GetSelectedSpecDisplayName()
-    local classToken = G.GetSelectedClass and G.GetSelectedClass()
-    local specKey = G.GetSelectedSpec and G.GetSelectedSpec()
-
-    if classToken and specKey and G.GetSpecInfo then
-        local specName = G.GetSpecInfo(classToken, specKey)
-        if specName and specName ~= "" then
-            return specName
-        end
-    end
-
-    return specKey or "Unbekannt"
-end
-
-local function BuildAuctionatorListName(sectionTitle)
-    return "Grimoire - " .. GetSelectedSpecDisplayName() .. " - " .. sectionTitle
+function G.BuildAuctionatorListName(classToken, specKey, sectionTitle)
+    local className = G.GetClassDisplayName(classToken)
+    local specName = G.GetSpecInfo(classToken, specKey)
+    return table.concat({ "Grimoire", className or classToken, specName or specKey, G.L(sectionTitle) }, " - ")
 end
 
 local function BuildLocalizedAuctionatorItems(entries, callback)
@@ -687,13 +685,14 @@ local function SendSectionToAuctionator(sectionTitle, entries)
 
     ShowToast(G.L("Items werden vorbereitet …"))
 
+    -- Die Auswahl kann sich während des asynchronen Ladens ändern.
+    local listName = G.BuildAuctionatorListName(G.GetSelectedClass(), G.GetSelectedSpec(), sectionTitle)
     BuildLocalizedAuctionatorItems(entries, function(items)
         if #items == 0 then
             ShowToast(G.L("Itemnamen konnten nicht geladen werden."), "warning")
             return
         end
 
-        local listName = BuildAuctionatorListName(sectionTitle)
         local manager = Auctionator.Shopping.ListManager
 
         if manager:GetIndexForName(listName) == nil then
@@ -854,6 +853,7 @@ local SECTION_DEFS = {
     { key = "consumables", title = "Verbrauchsgüter", collector = CollectConsumableEntries },
 }
 
+G.EnhancementSections = SECTION_DEFS
 local sections = {}
 
 local function CreateRow(parent)
@@ -1213,7 +1213,9 @@ local function RefreshSection(entry, specData, animate)
 end
 
 local function Refresh(animate)
-    local specData = GetSpecData()
+    local specData, context, fallback = G.GetEnhancementData(
+        G.GetSelectedClass(), G.GetSelectedSpec(), selectedSource, selectedKeystoneContext
+    )
 
     sourceDropdown:SetText(G.L(selectedSource == "keystoneloot" and "KeystoneLoot" or "Wowhead"))
     sourceDropdown:SetupMenu(function(_, root)
@@ -1232,9 +1234,9 @@ local function Refresh(animate)
             local data = GrimoireKeystoneLootData and GrimoireKeystoneLootData[classToken] and GrimoireKeystoneLootData[classToken][specKey]
             if data and data.lists then
                 root:CreateDivider()
-                root:CreateTitle("KeystoneLoot-Kontext")
+                root:CreateTitle(G.L("KeystoneLoot-Kontext"))
                 for _, list in ipairs(data.lists) do
-                    root:CreateRadio(list.label, function() return selectedKeystoneContext == list.label end, function()
+                    root:CreateRadio(list.label, function() return context == list.label end, function()
                         selectedKeystoneContext = list.label
                         SaveEnhancementsView()
                         Refresh(true)
@@ -1244,7 +1246,7 @@ local function Refresh(animate)
         end
     end)
     if selectedSource == "keystoneloot" then
-        sourceHint:SetText(G.L("Sockel: KeystoneLoot (" .. selectedKeystoneContext .. ") • VZ, Fläschchen, Essen: Wowhead"))
+        sourceHint:SetText(G.GetGemSourceHint(context, fallback))
     else
         sourceHint:SetText(G.L("VZ, Sockel, Fläschchen, Essen und Tränke: Wowhead"))
     end

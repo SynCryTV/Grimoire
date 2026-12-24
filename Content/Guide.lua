@@ -32,17 +32,20 @@ local function LayoutGuideTab()
     local totalHeight = 0
     for _, key in ipairs(G.GuideSectionOrder) do
         local entry = G.GuideSections[key]
-        entry.section:ClearAllPoints()
-        entry.section:SetPoint("TOPLEFT", guideFrame, "TOPLEFT", 0, -totalHeight)
-        entry.section:SetPoint("RIGHT", guideFrame, "RIGHT", 0, 0)
+        -- Fehlende Daten können einen ganzen Abschnitt ausblenden.
+        -- Eingeklappte Abschnitte behalten dagegen ihre Kopfzeile.
+        if entry.section:IsShown() then
+            entry.section:ClearAllPoints()
+            entry.section:SetPoint("TOPLEFT", guideFrame, "TOPLEFT", 0, -totalHeight)
+            entry.section:SetPoint("RIGHT", guideFrame, "RIGHT", 0, 0)
 
-        local sectionHeight = 22 -- Header-Höhe
-        if not entry.section.IsCollapsed() then
-            sectionHeight = sectionHeight + (entry.body and entry.body:GetHeight() or 0)
+            local sectionHeight = 22 -- Header-Höhe
+            if not entry.section.IsCollapsed() then
+                sectionHeight = sectionHeight + (entry.body and entry.body:GetHeight() or 0)
+            end
+            entry.section:SetHeight(sectionHeight)
+            totalHeight = totalHeight + sectionHeight + SECTION_GAP
         end
-        entry.section:SetHeight(sectionHeight)
-
-        totalHeight = totalHeight + sectionHeight + SECTION_GAP
     end
     if totalHeight > 0 then
         totalHeight = totalHeight - SECTION_GAP -- kein Gap nach der letzten Section

@@ -4,12 +4,12 @@ GrimoireGearData["EVOKER"] = {
   ["augmentation"] = {
     enchants = {
       { slot = "Weapon", best = { itemId = 244031, name = "Enchant Weapon - Arcane Mastery" } },
+      { slot = "Head", best = { itemId = 244007, name = "Enchant Helm - Empowered Rune of Avoidance" } },
       { slot = "Shoulders", best = { itemId = 243991, name = "Enchant Shoulders - Amirdrassil's Grace" } },
       { slot = "Chest", best = { itemId = 243977, name = "Enchant Chest - Mark of the Worldsoul" } },
       { slot = "Legs", best = { itemId = 240133, name = "Sunfire Silk Spellthread" } },
       { slot = "Feet", best = { itemId = 243953, name = "Enchant Boots - Lynx's Dexterity" } },
       { slot = "Ring", best = { itemId = 243959, name = "Enchant Ring - Zul'jin's Mastery" } },
-      { slot = "Head", best = { itemId = 244007, name = "Enchant Helm - Empowered Rune of Avoidance" } },
     },
     gems = {
       primary = { itemId = 240983, name = "Indecipherable Eversong Diamond" },
@@ -20,10 +20,10 @@ GrimoireGearData["EVOKER"] = {
     consumables = {
       flask = { itemId = 241322, name = "Flask of the Magisters" },
       combatPotion = { itemId = 241288, name = "Potion of Recklessness" },
+      healthPotion = { itemId = 271884, name = "Concentrated Silvermoon Health Potion" },
       weaponBuff = { itemId = 243734, name = "Thalassian Phoenix Oil" },
       augmentRune = { itemId = 259085, name = "Void-Touched Augment Rune" },
       food = { itemId = 266985, name = "Hearty Silvermoon Parade" },
-      healthPotion = { itemId = 271884, name = "Concentrated Silvermoon Health Potion" },
       invisibilityPotion = { itemId = 241303, name = "Void-Shrouded Tincture" },
     },
     trinkets = {
@@ -70,9 +70,9 @@ GrimoireGearData["EVOKER"] = {
         { slot = "Shoulders", item = { itemId = 271499, name = "Calamitous Echo's Sundered Peaks", bonusIDs = {  } }, source = "Tier Set", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/season-2-tier-set-bonus-appearance-overview" } },
         { slot = "Back", item = { itemId = 268253, name = "Silken Voodoo Drape", bonusIDs = {  } }, source = "The Coiled Altar", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/raids/venomous-abyss-coiled-altar-boss-strategy-abilities" } },
         { slot = "Chest", item = { itemId = 271504, name = "Searing Caldera of Calamity", bonusIDs = {  } }, source = "Tier Set", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/season-2-tier-set-bonus-appearance-overview" } },
-        { slot = "Wrist", item = { itemId = 244584, name = "Farstrider's Plated Bracers", bonusIDs = {  } }, source = "Crafting", sourceMeta = { kind = "crafting", url = "https://www.wowhead.com/guide/professions/overview" } },
+        { slot = "Wrist", item = { itemId = 244584, name = "Farstrider's Plated Bracers", bonusIDs = { 13667, 12497, 8960, 12384, 13836, 8791 } }, source = "Crafting", sourceMeta = { kind = "crafting", url = "https://www.wowhead.com/guide/professions/overview" } },
         { slot = "Hands", item = { itemId = 271502, name = "Calamitous Echo's Ebon Greathorns", bonusIDs = {  } }, source = "Tier Set", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/season-2-tier-set-bonus-appearance-overview" } },
-        { slot = "Waist", item = { itemId = 244581, name = "Farstrider's Trophy Belt", bonusIDs = {  } }, source = "Crafting", sourceMeta = { kind = "crafting", url = "https://www.wowhead.com/guide/professions/overview" } },
+        { slot = "Waist", item = { itemId = 244581, name = "Farstrider's Trophy Belt", bonusIDs = { 13667, 12497, 8960, 12384, 13836, 8791 } }, source = "Crafting", sourceMeta = { kind = "crafting", url = "https://www.wowhead.com/guide/professions/overview" } },
         { slot = "Legs", item = { itemId = 271500, name = "Earthen Pillars of Calamity", bonusIDs = {  } }, source = "Tier Set", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/season-2-tier-set-bonus-appearance-overview" } },
         { slot = "Feet", item = { itemId = 268233, name = "Ferocious Scaleboots", bonusIDs = {  } }, source = "Sszorak", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/raids/venomous-abyss-sszorak-boss-strategy-abilities" } },
         { slot = "Ring", item = { itemId = 268249, name = "Vile Alchemist's Band", bonusIDs = {  } }, source = "Vashnik the Malignant", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/raids/venomous-abyss-vashnik-the-malignant-boss-strategy-abilities" } },
@@ -101,17 +101,17 @@ GrimoireGearData["EVOKER"] = {
     },
     consumables = {
       flask = { itemId = 241326, name = "Flask of the Shattered Sun" },
+      flask_241322 = { itemId = 241322, name = "Flask of the Magisters" },
       combatPotion = { itemId = 241288, name = "Potion of Recklessness" },
+      healthPotion = { itemId = 271884, name = "Concentrated Silvermoon Health Potion" },
       weaponBuff = { itemId = 243734, name = "Thalassian Phoenix Oil" },
       augmentRune = { itemId = 259085, name = "Void-Touched Augment Rune" },
       food = { itemId = 255846, name = "Harandar Celebration" },
-      flask_241322 = { itemId = 241322, name = "Flask of the Magisters" },
-      healthPotion = { itemId = 271884, name = "Concentrated Silvermoon Health Potion" },
       food_242272 = { itemId = 242272, name = "Quel'dorei Medley" },
       invisibilityPotion = { itemId = 241303, name = "Void-Shrouded Tincture" },
     },
     trinkets = {
-      { itemId = 270164, tier = "S", contexts = { "dungeon", "raid" }, source = "The Lost Explorers" },
+      { itemId = 270164, tier = "S", contexts = { "raid" }, source = "The Lost Explorers" },
       { itemId = 270167, tier = "S", contexts = { "raid" } },
       { itemId = 273796, tier = "S", contexts = { "dungeon" } },
       { itemId = 281215, tier = "S", contexts = { "raid" }, source = "Kith'ix" },
@@ -146,13 +146,13 @@ GrimoireGearData["EVOKER"] = {
     bisGear = {
       { label = "Overall", slots = {
         { slot = "Weapon", item = { itemId = 271092, name = "Jan'thrazet, the Soul Fang", bonusIDs = {  } }, source = "Ula'tek", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/raids/venomous-abyss-ulatek-boss-strategy-abilities" } },
-        { slot = "Off Hand", item = { itemId = 245769, name = "Aln'hara Lantern", bonusIDs = {  } }, source = "Crafting", sourceMeta = { kind = "crafting", url = "https://www.wowhead.com/guide/professions/overview" } },
+        { slot = "Off Hand", item = { itemId = 245769, name = "Aln'hara Lantern", bonusIDs = { 13836, 9627, 13771, 8960, 8791 } }, source = "Crafting", sourceMeta = { kind = "crafting", url = "https://www.wowhead.com/guide/professions/overview" } },
         { slot = "Head", item = { itemId = 271501, name = "Calamitous Echo's Magmashapers", bonusIDs = {  } }, source = "Tier Set", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/season-2-tier-set-bonus-appearance-overview" } },
         { slot = "Neck", item = { itemId = 268265, name = "Aqirbane Reliquary", bonusIDs = {  } }, source = "Ula'tek", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/raids/venomous-abyss-ulatek-boss-strategy-abilities" } },
         { slot = "Shoulders", item = { itemId = 271499, name = "Calamitous Echo's Sundered Peaks", bonusIDs = {  } }, source = "Tier Set", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/season-2-tier-set-bonus-appearance-overview" } },
         { slot = "Back", item = { itemId = 268253, name = "Silken Voodoo Drape", bonusIDs = {  } }, source = "The Coiled Altar", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/raids/venomous-abyss-coiled-altar-boss-strategy-abilities" } },
         { slot = "Chest", item = { itemId = 271504, name = "Searing Caldera of Calamity", bonusIDs = {  } }, source = "Tier Set", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/season-2-tier-set-bonus-appearance-overview" } },
-        { slot = "Wrist", item = { itemId = 244584, name = "Farstrider's Plated Bracers", bonusIDs = {  } }, source = "Crafting", sourceMeta = { kind = "crafting", url = "https://www.wowhead.com/guide/professions/overview" } },
+        { slot = "Wrist", item = { itemId = 244584, name = "Farstrider's Plated Bracers", bonusIDs = { 13667, 12497, 8960, 12384, 13836, 8791 } }, source = "Crafting", sourceMeta = { kind = "crafting", url = "https://www.wowhead.com/guide/professions/overview" } },
         { slot = "Hands", item = { itemId = 271502, name = "Calamitous Echo's Ebon Greathorns", bonusIDs = {  } }, source = "Tier Set", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/season-2-tier-set-bonus-appearance-overview" } },
         { slot = "Waist", item = { itemId = 268254, name = "Serpentine Mixing Belt", bonusIDs = {  } }, source = "Vashnik the Malignant", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/raids/venomous-abyss-vashnik-the-malignant-boss-strategy-abilities" } },
         { slot = "Legs", item = { itemId = 271500, name = "Earthen Pillars of Calamity", bonusIDs = {  } }, source = "Tier Set", sourceMeta = { url = "https://www.wowhead.com/guide/midnight/season-2-tier-set-bonus-appearance-overview" } },
@@ -167,12 +167,12 @@ GrimoireGearData["EVOKER"] = {
   ["preservation"] = {
     enchants = {
       { slot = "Weapon", best = { itemId = 273072, name = "Enchant Weapon - Rite of the Hash'ey" } },
+      { slot = "Head", best = { itemId = 243951, name = "Enchant Helm - Empowered Hex of Leeching" } },
       { slot = "Shoulders", best = { itemId = 244021, name = "Enchant Shoulders - Silvermoon's Mending" } },
       { slot = "Chest", best = { itemId = 243977, name = "Enchant Chest - Mark of the Worldsoul" } },
       { slot = "Legs", best = { itemId = 240155, name = "Arcanoweave Spellthread" } },
       { slot = "Feet", best = { itemId = 243983, name = "Enchant Boots - Shaladrassil's Roots" } },
       { slot = "Ring", best = { itemId = 243957, name = "Enchant Ring - Eyes of the Eagle" } },
-      { slot = "Head", best = { itemId = 243951, name = "Enchant Helm - Empowered Hex of Leeching" } },
     },
     gems = {
       primary = { itemId = 240983, name = "Indecipherable Eversong Diamond" },
@@ -183,18 +183,18 @@ GrimoireGearData["EVOKER"] = {
     },
     consumables = {
       combatPotion = { itemId = 241288, name = "Potion of Recklessness" },
+      healthPotion = { itemId = 241304, name = "Silvermoon Health Potion" },
       weaponBuff = { itemId = 243734, name = "Thalassian Phoenix Oil" },
       augmentRune = { itemId = 259085, name = "Void-Touched Augment Rune" },
       food = { itemId = 255846, name = "Harandar Celebration" },
       flask = { itemId = 241322, name = "Flask of the Magisters" },
-      healthPotion = { itemId = 241304, name = "Silvermoon Health Potion" },
       healthPotion_271884 = { itemId = 271884, name = "Concentrated Silvermoon Health Potion" },
       invisibilityPotion = { itemId = 241303, name = "Void-Shrouded Tincture" },
     },
     trinkets = {
       { itemId = 270162, tier = "S", contexts = { "raid" }, source = "Nek'zali the Soulcoiler (Raid)" },
       { itemId = 250214, tier = "A", contexts = { "dungeon" } },
-      { itemId = 270164, tier = "A", contexts = { "dungeon", "raid" }, source = "The Lost Explorers (Raid)" },
+      { itemId = 270164, tier = "A", contexts = { "raid" }, source = "The Lost Explorers (Raid)" },
       { itemId = 270167, tier = "A", contexts = { "raid" } },
       { itemId = 270171, tier = "A", contexts = { "raid" } },
       { itemId = 280835, tier = "A", contexts = { "raid" } },
@@ -215,7 +215,6 @@ GrimoireGearData["EVOKER"] = {
       { itemId = 251789, tier = "C", contexts = { "delves" } },
       { itemId = 193748, tier = "D", contexts = { "dungeon" } },
       { itemId = 252957, tier = "D", contexts = { "delves" } },
-      { itemId = 264701, tier = "D", contexts = { "delves", "raid" } },
     },
     bisGear = {
       { label = "Overall", slots = {

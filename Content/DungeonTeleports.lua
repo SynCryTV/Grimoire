@@ -126,7 +126,10 @@ local function GetCooldownText(spellID)
     end
 
     local info = C_Spell.GetSpellCooldown(spellID)
-    if not info then
+    if (issecretvalue and issecretvalue(info)) or not info then
+        return nil
+    end
+    if issecretvalue and (issecretvalue(info.startTime) or issecretvalue(info.duration)) then
         return nil
     end
 
@@ -183,7 +186,8 @@ local function AppendTeleportStatus(parent, button)
 
     local cooldown = GetCooldownText(button.spellID)
 
-    if cooldown == "Bereit" or cooldown == nil then
+    if not cooldown then return end
+    if cooldown == "Bereit" then
         GameTooltip:AddLine(G.L(
             READY or "Bereit"),
             0.20, 1.0, 0.20

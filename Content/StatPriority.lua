@@ -157,9 +157,7 @@ local function LocalizeStat(raw)
         suffix = ""
     end
 
-    local amount, prefixedStat = base:match(
-        "^(%d+(?:%.%d+)?)%s+(.+)$"
-    )
+    local amount, prefixedStat = base:match("^(%d+[.,]?%d*)%s+(.+)$")
 
     local translated
     if amount and prefixedStat then
@@ -299,7 +297,7 @@ local function GetOwnSelectedSpecMatches(classToken, specKey)
     return ownSpecKey == specKey
 end
 
-local function GetHeroSubTreeData(classToken, specKey, heroOptions)
+local function GetHeroSubTreeData(classToken, specKey, heroOptions, priorities)
     local result = {}
 
     if not C_ClassTalents
@@ -328,27 +326,41 @@ local function GetHeroSubTreeData(classToken, specKey, heroOptions)
     local configID = C_ClassTalents.GetActiveConfigID
         and C_ClassTalents.GetActiveConfigID()
 
-    -- Die Reihenfolge darf nur verwendet werden, wenn der Scraper beide
-    -- Hero-Bäume geliefert hat. Mit einem einzelnen, empfohlenen Hero-Baum
-    -- würde er sonst fälschlich auf Blizzards erste SubTree-Position zeigen.
-    local canMapByOrder = subTreeIDs and #heroOptions == #subTreeIDs
+    -- Die Reihenfolge von Blizzard und der Datenquelle kann abweichen.
+    -- Zuerst über Name oder Atlas abgleichen, erst danach freie IDs zuordnen.
+    local infos, used = {}, {}
+    if configID then
+        for _, id in ipairs(subTreeIDs or {}) do
+            infos[id] = C_Traits.GetSubTreeInfo(configID, id)
+        end
+    end
     for i, key in ipairs(heroOptions) do
-        local data = {
-            key = key,
-            displayName = HeroFallbackName(key),
-            subTreeID = canMapByOrder and subTreeIDs[i] or nil,
-        }
-
-        if configID and data.subTreeID then
-            local info = C_Traits.GetSubTreeInfo(configID, data.subTreeID)
-            if info then
-                data.displayName = info.name or HeroFallbackName(key)
-                data.iconAtlas = info.iconElementID
-                data.isActive = info.isActive
+        local data = { key = key, displayName = HeroFallbackName(key) }
+        local atlas = GetScrapedHeroIcon(priorities, key)
+        for _, id in ipairs(subTreeIDs or {}) do
+            local info = infos[id]
+            if not used[id] and info and (info.name == key or info.name == data.displayName
+                or (atlas and info.iconElementID == atlas)) then
+                data.subTreeID, used[id] = id, true
+                break
             end
         end
-
         result[i] = data
+    end
+    for _, data in ipairs(result) do
+        if not data.subTreeID and subTreeIDs and #heroOptions == #subTreeIDs then
+            for _, id in ipairs(subTreeIDs) do
+                if not used[id] then
+                    data.subTreeID, used[id] = id, true
+                    break
+                end
+            end
+        end
+        local info = infos[data.subTreeID]
+        if info then
+            data.displayName = info.name or data.displayName
+            data.iconAtlas = info.iconElementID
+        end
     end
 
     return result
@@ -430,6 +442,14 @@ local function FindEntry(priorities, hero, context)
     return fallback
 end
 
+-- Item-Tooltips beziehen sich immer auf die gespielte Spec, auch wenn
+-- gerade die Empfehlungen einer anderen Klasse durchgesehen werden.
+function G.GetSelectedStatPriority(classToken, specKey, priorities)
+    if classToken == G.GetSelectedClass() and specKey == G.GetSelectedSpec() then
+        return FindEntry(priorities, selectedHero, selectedContext)
+    end
+end
+
 local function DaysSince(isoDate)
     local y, m, d = isoDate:match("(%d+)-(%d+)-(%d+)")
     if not y then return nil end
@@ -481,7 +501,7 @@ local function Refresh()
     end
 
     local heroOptions = GetHeroOptions(priorities)
-    local heroData = GetHeroSubTreeData(classToken, specKey, heroOptions)
+    local heroData = GetHeroSubTreeData(classToken, specKey, heroOptions, priorities)
 
     -- Eigene/aktive Spec: iconElementID aus Blizzards Trait-Daten.
     -- Fremde Specs: optional nur einen vom Scraper gelieferten Atlas benutzen,
@@ -610,7 +630,19 @@ local function Refresh()
     local priorityHeight = math.max(20, priorityText:GetStringHeight() or 20)
     local totalHeight = yOffset + priorityHeight
 
-    if entry.previousStats and entry.changedDate then
+    -- Die KeystoneLoot-Seite veröffentlicht häufig nur eine gemeinsame
+    -- Priorität. Der Hero-Wähler bleibt zur Orientierung verfügbar.
+    if keystoneSpecData and #heroOptions == 2 and priorities == keystoneSpecData.priorities then
+        local other = FindEntry(priorities, selectedHero == heroOptions[1] and heroOptions[2] or heroOptions[1], selectedContext)
+        if other and FormatStatGroups(entry.stats, entry.operators, false) == FormatStatGroups(other.stats, other.operators, false) then
+            diffText:ClearAllPoints()
+            diffText:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -(totalHeight + 3))
+            diffText:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+            diffText:SetText(G.L("Gleiche Wertepriorität für beide Heldentalente."))
+            diffText:Show()
+            totalHeight = totalHeight + (diffText:GetStringHeight() or 14) + 5
+        end
+    elseif entry.previousStats and entry.changedDate then
         local days = DaysSince(entry.changedDate)
         if days and days >= 0 then
             local dayText = days == 0 and "heute" or ("vor " .. days .. " Tagen")
@@ -644,6 +676,9 @@ end
 G.SetGuideSectionBody("statPriority", body)
 
 G.RegisterOnDatabaseReady(Refresh)
+G.RegisterOnActiveTabChanged(function(tabKey)
+    if tabKey == "guide" then Refresh() end
+end)
 
 G.RegisterOnSelectionChanged(function()
     selectedHero = nil

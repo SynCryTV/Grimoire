@@ -125,7 +125,7 @@ local function ReadResultData(searchResultID, groupName)
         activityName =
             activityInfo.fullName
             or activityInfo.shortName
-            or "Unbekannte Aktivität",
+            or G.L("Unbekannte Aktivität"),
         activityType = GetActivityTypeLabel(activityInfo),
         difficulty = GetDifficultyLabel(activityInfo),
     }
@@ -288,19 +288,15 @@ local function ShowReminder(data)
         return
     end
 
-    activityText:SetText(G.L(
-        string.format(
-            "%s: |cffffffff%s|r",
-            data.activityType or "Aktivität",
-            data.activityName or "Unbekannt"
-        )
+    local activityName = data.activityName or G.L("Unbekannt")
+    local difficulty = G.L(data.difficulty or "Unbekannt")
+    activityText:SetText(string.format(
+        "%s: |cffffffff%s|r",
+        G.L(data.activityType or "Aktivität"),
+        activityName
     ))
 
-    difficultyText:SetText(G.L(
-        "Schwierigkeitsgrad: |cffffd200"
-        .. (data.difficulty or "Unbekannt")
-        .. "|r"
-    ))
+    difficultyText:SetText(G.L("Schwierigkeitsgrad: ") .. "|cffffd200" .. difficulty .. "|r")
 
     if data.groupName and data.groupName ~= "" then
         groupText:SetText(G.L("Gruppe: " .. data.groupName))
@@ -335,10 +331,10 @@ local function ShowReminder(data)
     -- zusätzlich dauerhaft im Chatfenster nachvollziehbar.
     if DEFAULT_CHAT_FRAME then
         DEFAULT_CHAT_FRAME:AddMessage(
-            "|cffc792ea[Grimoire]|r Gruppensucher: |cffffffff"
-            .. (data.activityName or "Unbekannt")
+            "|cffc792ea[Grimoire]|r " .. G.L("Gruppensucher") .. ": |cffffffff"
+            .. activityName
             .. "|r |cffaaaaaa("
-            .. (data.difficulty or "Unbekannt")
+            .. difficulty
             .. ")|r"
         )
     end

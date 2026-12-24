@@ -39,8 +39,9 @@ for _, s in ipairs(CANONICAL_SLOTS) do SLOT_INFO[s.key] = s end
 -- Liste zweimal vor und brauchen einen Zähler statt eines festen Mappings,
 -- siehe ResolveSlotKey().
 local RAW_SLOT_TO_KEY = {
-    ["weapon"] = "mainhand", ["main hand"] = "mainhand",
-    ["offhand"] = "offhand", ["off hand"] = "offhand",
+    ["weapon"] = "mainhand", ["main hand"] = "mainhand", ["mainhand"] = "mainhand",
+    ["weapon (2h)"] = "mainhand", ["2-hand"] = "mainhand", ["weapons (1h)"] = "mainhand",
+    ["offhand"] = "offhand", ["off hand"] = "offhand", ["shield"] = "offhand",
     ["head"] = "head", ["helm"] = "head",
     ["neck"] = "neck",
     ["shoulders"] = "shoulder", ["shoulder"] = "shoulder",
@@ -69,8 +70,8 @@ local KEYSTONE_EQUIPLOC_TO_KEY = {
 -- counters zählt "Ring"/"Trinket" hoch (pro Liste 2x vorhanden, z.B. auch
 -- "Trinket (Raw Damage)" bei Wowhead -- daher Teilstring-Match "^ring"/
 -- "^trinket" statt exaktem Vergleich).
-local function ResolveSlotKey(rawSlot, counters)
-    local lower = rawSlot:lower()
+local function ResolveSlotKey(rawSlot, counters, index)
+    local lower = (rawSlot or ""):lower():match("^%s*(.-)%s*$")
     if lower:find("^ring") then
         counters.ring = (counters.ring or 0) + 1
         return counters.ring == 1 and "ring1" or "ring2"
@@ -79,7 +80,38 @@ local function ResolveSlotKey(rawSlot, counters)
         counters.trinket = (counters.trinket or 0) + 1
         return counters.trinket == 1 and "trinket1" or "trinket2"
     end
-    return RAW_SLOT_TO_KEY[lower]
+    -- Neue Bezeichnungen als eigene Empfehlung anzeigen, statt sie zu verlieren.
+    return RAW_SLOT_TO_KEY[lower] or ("additional-" .. index)
+end
+
+-- Wowhead nennt beim Frost-DK beide Hände nur "Weapon". Die Hand nur
+-- auflösen, wenn beide IDs zusammen als explizites Waffenpaar vorliegen.
+-- Ein- und Zweihand-Alternativen (Braumeister, Überleben) bleiben getrennt
+-- von dieser Zuordnung.
+local function ResolveWeaponPair(slots, classToken, specKey)
+    local first, second
+    for _, slot in ipairs(slots) do
+        if slot.slot == "Weapon" then
+            if second then return end
+            if first then second = slot else first = slot end
+        elseif slot.key == "mainhand" or slot.key == "offhand" then
+            return
+        end
+    end
+    if not second then return end
+
+    local classData = GrimoireMurlokGearData and GrimoireMurlokGearData[classToken]
+    local spec = classData and classData[specKey]
+    local main, off
+    for _, slot in ipairs(spec and spec.bisGear or {}) do
+        if slot.slot == "Main Hand" then main = slot.item and slot.item.itemId end
+        if slot.slot == "Off Hand" then off = slot.item and slot.item.itemId end
+    end
+    if first.item.itemId == main and second.item.itemId == off then
+        second.key = "offhand"
+    elseif first.item.itemId == off and second.item.itemId == main then
+        first.key = "offhand"
+    end
 end
 
 -- ============================================================
@@ -131,14 +163,15 @@ local SOURCES = {
             local d = GrimoireGearData and GrimoireGearData[classToken] and GrimoireGearData[classToken][specKey]
             return d and d.bisGear
         end,
-        normalize = function(rawSlots)
+        normalize = function(rawSlots, classToken, specKey)
             local counters, out = {}, {}
-            for _, s in ipairs(rawSlots) do
-                local key = ResolveSlotKey(s.slot, counters)
-                if key then
-                    table.insert(out, { key = key, item = s.item, source = s.source })
+            for index, s in ipairs(rawSlots) do
+                if s.item and s.item.itemId then
+                    local key = ResolveSlotKey(s.slot, counters, index)
+                    table.insert(out, { key = key, slot = s.slot, item = s.item, source = s.source })
                 end
             end
+            ResolveWeaponPair(out, classToken, specKey)
             return out
         end,
     },
@@ -156,9 +189,9 @@ local SOURCES = {
         end,
         normalize = function(rawSlots, classToken, specKey)
             local counters, out = {}, {}
-            for _, s in ipairs(rawSlots) do
-                local key = ResolveSlotKey(s.slot, counters)
-                if key then
+            for index, s in ipairs(rawSlots) do
+                if s.item and s.item.itemId then
+                    local key = ResolveSlotKey(s.slot, counters, index)
                     table.insert(out, {
                         key = key,
                         item = s.item,
@@ -192,10 +225,10 @@ local SOURCES = {
                 elseif equipLoc == "INVTYPE_TRINKET" then
                     counters.trinket = (counters.trinket or 0) + 1
                     key = counters.trinket == 1 and "trinket1" or "trinket2"
-                elseif equipLoc == "INVTYPE_WEAPON" then
-                    -- Zwei generische Einhandwaffen (z.B. Dämonenjäger)
-                    -- haben dieselbe EquipLoc. Die zweite darf die erste
-                    -- daher nicht als Mainhand überschreiben.
+                elseif equipLoc == "INVTYPE_WEAPON"
+                    or (equipLoc == "INVTYPE_2HWEAPON" and classToken == "WARRIOR" and specKey == "fury")
+                then
+                    -- Furor kann auch zwei Zweihandwaffen tragen.
                     counters.weapon = (counters.weapon or 0) + 1
                     key = counters.weapon == 1 and "mainhand" or "offhand"
                 end
@@ -226,9 +259,9 @@ local SOURCES = {
         end,
         normalize = function(rawSlots)
             local counters, out = {}, {}
-            for _, s in ipairs(rawSlots) do
-                local key = ResolveSlotKey(s.slot, counters)
-                if key then
+            for index, s in ipairs(rawSlots) do
+                if s.item and s.item.itemId then
+                    local key = ResolveSlotKey(s.slot, counters, index)
                     table.insert(out, { key = key, item = s.item, source = s.source })
                 end
             end
@@ -380,15 +413,9 @@ local function ExtractItemIDFromLink(link)
     return itemID and tonumber(itemID) or nil
 end
 
+local journalSearchActive = false
 local function FinishJournalSearch()
-    if EJ_EndSearch then
-        EJ_EndSearch()
-    elseif EJ_ClearSearch then
-        EJ_ClearSearch()
-    end
-end
-
-local function FinishJournalSearch()
+    journalSearchActive = false
     if EJ_EndSearch then
         EJ_EndSearch()
     elseif EJ_ClearSearch then
@@ -415,12 +442,16 @@ local function RunJournalSearch(searchText, callback)
         EJ_ClearSearch()
     end
 
+    local generation = navToastGeneration
     EJ_SetSearch(searchText)
+    journalSearchActive = true
 
     local attempts = 0
     local MAX_ATTEMPTS = 30
 
     local function CheckResults()
+        -- Eine neuere Navigation kann bereits eine andere EJ-Suche nutzen.
+        if generation ~= navToastGeneration then return end
         attempts = attempts + 1
 
         local results = {}
@@ -461,8 +492,10 @@ local function FindEncounterJournalSourceByItemID(itemID, callback)
     end
 
     local item = Item:CreateFromItemID(itemID)
+    local generation = navToastGeneration
 
     item:ContinueOnItemLoad(function()
+        if generation ~= navToastGeneration then return end
         local localizedName = item:GetItemName()
         if not localizedName or localizedName == "" then
             callback(nil)
@@ -589,6 +622,7 @@ local function TrySetSourceWaypoint(sourceName)
 end
 
 local function NavigateToBisSource(itemID, sourceName)
+    if journalSearchActive then FinishJournalSearch() end
     if not itemID then
         ShowNavToast(G.L("Für dieses Item fehlt die Item-ID."))
         return
@@ -869,7 +903,7 @@ alertHelp:SetScript("OnEnter", function(self)
     GameTooltip:SetText(G.L("BiS-Drop-Warnung"))
     GameTooltip:AddLine(G.L(" "))
     GameTooltip:AddLine(G.L(
-        "Überwacht genau die aktuell ausgewählte BiS-Liste und Unterkategorie."),
+        "Überwacht die gewählte BiS-Liste und Unterkategorie für deine aktive Spezialisierung."),
         1, 1, 1,
         true
     )
@@ -971,6 +1005,14 @@ local function FindContextEntryByLabel(raw, label)
     return nil
 end
 
+local function ViewingActiveList()
+    local _, classToken = UnitClass("player")
+    local specKey = G.GetOwnSpecKey()
+    if not specKey or classToken ~= G.GetSelectedClass() or specKey ~= G.GetSelectedSpec() then return false end
+    local raw = SOURCE_BY_KEY[selectedSourceKey].getRaw(classToken, specKey)
+    return FindContextEntryByLabel(raw, selectedContext) ~= nil
+end
+
 local function RebuildTrackedBisItems()
     wipe(trackedBisItemIDs)
 
@@ -978,8 +1020,8 @@ local function RebuildTrackedBisItems()
         return
     end
 
-    local classToken = G.GetSelectedClass and G.GetSelectedClass()
-    local specKey = G.GetSelectedSpec and G.GetSelectedSpec()
+    local _, classToken = UnitClass("player")
+    local specKey = G.GetOwnSpecKey()
     if not classToken or not specKey then return end
 
     -- Wichtig: Überwacht wird NICHT automatisch die gerade sichtbare Liste,
@@ -996,9 +1038,9 @@ local function RebuildTrackedBisItems()
         return
     end
 
-    local normalized = source.normalize(contextEntry.slots, classToken, specKey)
-    for _, entry in ipairs(normalized or {}) do
-        local itemID = entry.item and entry.item.itemId
+    -- Die Warnung braucht nur die IDs, keine Anzeige-Slots oder Item-Metadaten.
+    for _, entry in ipairs(contextEntry.slots or {}) do
+        local itemID = entry.itemId or (entry.item and entry.item.itemId)
         if itemID then
             trackedBisItemIDs[itemID] = true
         end
@@ -1057,10 +1099,9 @@ local function GetLootedItemID(message)
     return itemID and tonumber(itemID) or nil
 end
 
-local lootEventFrame = CreateFrame("Frame")
-lootEventFrame:RegisterEvent("CHAT_MSG_LOOT")
-lootEventFrame:SetScript("OnEvent", function(_, _, message)
+local function HandleLootMessage(message)
     if not G.db or not G.db.bisDropAlert then return end
+    if issecretvalue and issecretvalue(message) then return end
 
     local cfg = G.db.bisDropAlert
     if not cfg.enabled then return end
@@ -1081,7 +1122,7 @@ lootEventFrame:SetScript("OnEvent", function(_, _, message)
             PlayBisAlertSound()
         end
     end
-end)
+end
 
 local function SyncAlertControls()
     if not G.db or not G.db.bisDropAlert then return end
@@ -1090,11 +1131,13 @@ local function SyncAlertControls()
 
     -- Der Haken gilt nur für GENAU die aktuell sichtbare Quelle +
     -- Unterkategorie. Andere Listen bleiben sichtbar, aber unangehakt.
+    local isOwnSpec = ViewingActiveList()
     local currentListIsTracked =
-        cfg.enabled == true
+        isOwnSpec and cfg.enabled == true
         and cfg.sourceKey == selectedSourceKey
         and cfg.context == selectedContext
 
+    alertCheckbox:SetEnabled(isOwnSpec)
     alertCheckbox:SetChecked(currentListIsTracked)
     ownDropCheckbox:SetChecked(cfg.ownDrops ~= false)
     othersDropCheckbox:SetChecked(cfg.otherDrops == true)
@@ -1128,8 +1171,22 @@ local function SyncAlertControls()
     othersDropCheckbox:SetEnabled(currentListIsTracked)
 end
 
+-- Auch beim Browsen anderer Specs kann sich die aktive Spezialisierung ändern.
+local lootEventFrame = CreateFrame("Frame")
+lootEventFrame:RegisterEvent("CHAT_MSG_LOOT")
+lootEventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+lootEventFrame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
+lootEventFrame:SetScript("OnEvent", function(_, event, arg)
+    if event == "CHAT_MSG_LOOT" then
+        HandleLootMessage(arg)
+    elseif event == "PLAYER_ENTERING_WORLD" or arg == "player" then
+        RebuildTrackedBisItems()
+        SyncAlertControls()
+    end
+end)
+
 alertCheckbox:SetScript("OnClick", function(self)
-    if not G.db or not G.db.bisDropAlert then return end
+    if not G.db or not G.db.bisDropAlert or not ViewingActiveList() then return end
 
     local cfg = G.db.bisDropAlert
 
@@ -1263,6 +1320,7 @@ local function Layout(totalHeight)
 end
 
 local function ShowFallback(text, yOffset)
+    SyncAlertControls()
     yOffset = yOffset or 0
     for _, row in ipairs(rows) do row:Hide() end
     fallbackText:ClearAllPoints()
@@ -1283,14 +1341,7 @@ local function GetContextOptions(source, classToken, specKey)
     return options, raw
 end
 
-local function FindContextEntry(raw, label)
-    for _, entry in ipairs(raw) do
-        if entry.label == label then return entry end
-    end
-    return nil
-end
-
-local function HasKeystoneAlternatives(normalizedSlots)
+local function HasAlternatives(normalizedSlots)
     local slotCounts = {}
     for _, entry in ipairs(normalizedSlots or {}) do
         if entry.key and SLOT_INFO[entry.key] then
@@ -1334,7 +1385,9 @@ local function ApplyBisPanelWidth(needsAlternativeLayout)
     end
 end
 
+local viewGeneration = 0
 local function RenderSlots(normalizedSlots, yOffset)
+    local generation = viewGeneration
     fallbackText:Hide()
 
     -- Feste Slot-Reihenfolge, aber keine Einträge verwerfen: KeystoneLoot
@@ -1393,14 +1446,6 @@ local function RenderSlots(normalizedSlots, yOffset)
 
             local alternatives = display.alternatives or {}
             if #alternatives > 0 then
-                local alternativeKey = table.concat((function()
-                    local ids = {}
-                    for _, alternative in ipairs(alternatives) do
-                        ids[#ids + 1] = tostring(alternative.item.itemId)
-                    end
-                    return ids
-                end)(), ",")
-                row.alternativeKey = alternativeKey
                 local names, pending = {}, #alternatives
                 for index, alternative in ipairs(alternatives) do
                     local alternativeID = alternative.item.itemId
@@ -1416,7 +1461,7 @@ local function RenderSlots(normalizedSlots, yOffset)
                             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                             GameTooltip:SetItemByID(self.itemId)
                             GameTooltip:AddLine(G.L(" "))
-                            GameTooltip:AddLine(G.L("KeystoneLoot-Alternative"), 0.55, 0.75, 1.0)
+                            GameTooltip:AddLine(G.L(self.sourceLabel), 0.55, 0.75, 1.0)
                             GameTooltip:Show()
                         end)
                         alternativeButton:SetScript("OnLeave", GameTooltip_Hide)
@@ -1425,15 +1470,17 @@ local function RenderSlots(normalizedSlots, yOffset)
                     alternativeButton:ClearAllPoints()
                     alternativeButton:SetPoint("TOPLEFT", row, "TOP", 4 + ((index - 1) * 23), -1)
                     alternativeButton.itemId = alternativeID
+                    alternativeButton.sourceLabel = alternative.provider == "KeystoneLoot"
+                        and "KeystoneLoot-Alternative" or alternative.source or SOURCE_BY_KEY[selectedSourceKey].label
                     alternativeButton.texture:SetTexture(134400)
                     alternativeButton:Show()
                     local alternativeItem = Item:CreateFromItemID(alternativeID)
                     alternativeItem:ContinueOnItemLoad(function()
-                        if row.alternativeKey ~= alternativeKey then return end
+                        if generation ~= viewGeneration then return end
                         names[index] = alternativeItem:GetItemName() or alternative.item.name or ("Item " .. tostring(alternativeID))
                         alternativeButton.texture:SetTexture(alternativeItem:GetItemIcon() or 134400)
                         pending = pending - 1
-                        if pending == 0 and row.alternativeKey == alternativeKey then
+                        if pending == 0 then
                             local lastButton = row.alternativeButtons[#alternatives]
                             row.alternativeText:ClearAllPoints()
                             row.alternativeText:SetPoint("TOPLEFT", lastButton, "TOPRIGHT", 4, 0)
@@ -1443,8 +1490,6 @@ local function RenderSlots(normalizedSlots, yOffset)
                         end
                     end)
                 end
-            else
-                row.alternativeKey = nil
             end
 
             local nameText, wideNameText, sourceText = row.nameText, row.wideNameText, row.sourceText
@@ -1458,6 +1503,7 @@ local function RenderSlots(normalizedSlots, yOffset)
 
             local item = Item:CreateFromItemID(entry.item.itemId)
             item:ContinueOnItemLoad(function()
+                if generation ~= viewGeneration then return end
                 row.iconButton.texture:SetTexture(item:GetItemIcon() or 134400)
                 local itemName = item:GetItemName() or entry.item.name or ("Item " .. tostring(entry.item.itemId))
                 nameText:SetText(G.L(itemName))
@@ -1537,6 +1583,7 @@ local function RenderSlots(normalizedSlots, yOffset)
 end
 
 local function Refresh()
+    viewGeneration = viewGeneration + 1
     fallbackText:Hide()
     contextDropdown:Hide()
     ApplyBisPanelWidth(false)
@@ -1596,19 +1643,14 @@ local function Refresh()
         contextDropdown:Show()
     end
 
-    local contextEntry = FindContextEntry(raw, selectedContext)
+    local contextEntry = FindContextEntryByLabel(raw, selectedContext)
     if not contextEntry then
         ShowFallback(G.L("Keine BiS-Gear-Daten für diese Auswahl verfügbar."), yOffset)
         return
     end
 
     local normalizedSlots = source.normalize(contextEntry.slots, classToken, specKey)
-    -- Nur KeystoneLoot mit tatsächlich vorhandenen Slot-Alternativen braucht
-    -- die breite Darstellung. Alle anderen Ansichten bleiben kompakt.
-    ApplyBisPanelWidth(
-        selectedSourceKey == "keystoneloot"
-        and HasKeystoneAlternatives(normalizedSlots)
-    )
+    ApplyBisPanelWidth(HasAlternatives(normalizedSlots))
 
     SyncAlertControls()
     RenderSlots(normalizedSlots, yOffset)
@@ -1636,13 +1678,8 @@ G.RegisterOnDatabaseReady(function()
     selectedSourceKey = SOURCE_BY_KEY[view.sourceKey] and view.sourceKey or "wowhead"
     selectedContext = view.context or "Overall"
 
-    SyncAlertControls()
     Refresh()
     RebuildTrackedBisItems()
 end)
 
-G.RegisterOnSelectionChanged(function()
-    Refresh()
-    RebuildTrackedBisItems()
-    SyncAlertControls()
-end)
+G.RegisterOnSelectionChanged(Refresh)

@@ -5,23 +5,24 @@ Slot-Gear, Wertepriorität, die richtigen Omnium-Folio-Runen und was du dir
 an Verzauberungen, Edelsteinen und Verbrauchsmaterial besorgen solltest –
 alles an einer Stelle, ohne zehn Browser-Tabs offen haben zu müssen.
 
-**Status:** Aktiver Neuaufbau. Die Kernfunktionen entstehen gerade von
-Grund auf neu; dieses README beschreibt den angestrebten Funktionsumfang.
+Grimoire verwendet auf deutschen WoW-Clients Deutsch und auf allen anderen
+Clients Englisch. Blizzard liefert Gegenstands- und Zaubernamen in der jeweiligen Spielsprache.
 
 ## Was das Addon zeigt
 
 - **Best-in-Slot-Gear** von Wowhead, Icy-Veins, Murlok (Mythic+) und
-  KeystoneLoot (Overall, Mythic+ und Raid)
-- **Werteziele als Live-Balken:** Murlok für Mythic+ und eine eigene
-  Warcraft-Logs-Top-1000-Auswertung über alle Raid-Bosse
-- **Wertepriorität** pro Spec/Hero-Talent, inklusive Hinweis, wenn sich die
-  Reihenfolge seit dem letzten Update geändert hat
-- **Omnium Folio** – die empfohlenen Runen pro Woche, mit echten
-  Blizzard-Tooltips beim Hovern
-- **Verzauberungen, Edelsteine, Verbrauchsmaterial** – die Quelle lässt sich
-  zwischen Wowhead und KeystoneLoot umschalten. KeystoneLoot liefert die
-  Sockel direkt aus der BiS-Liste; Wowhead liefert kaufbare VZ-Items sowie
-  Fläschchen, Essen und Tränke, inklusive Auctionator-Einkaufslisten-Export.
+  KeystoneLoot (je nach Spec Overall, Mythic+ und Raid). Die Dropwarnung
+  bleibt beim Durchstöbern anderer Specs auf deiner aktiven Spezialisierung.
+- **Werteziele** vergleichen deine Werte mit Murlok für Mythic+ und
+  parses.gg für den Raid. Ein Ausrufezeichen kennzeichnet Raid-Ziele aus
+  heroischen Warcraft Logs, wenn verlässliche Mythic-Daten fehlen.
+- **Wertepriorität** zeigt an, wenn beide Heldentalente dieselbe Empfehlung haben.
+- **Omnium Folio** zeigt die Runen in Reihenfolge, mit Alternativen direkt
+  unter der zugehörigen Rune und Blizzard-Tooltips auf der ganzen Zeile.
+- **Verzauberungen, Edelsteine und Verbrauchsmaterial** im Guide und im
+  Auktionshaus verwenden dieselben Daten. Fehlen in der gewählten
+  KeystoneLoot-Liste Edelsteine, zeigt Grimoire die Wowhead-Empfehlungen.
+  Auctionator-Einkaufslisten sind nach Klasse, Spec und Kategorie getrennt.
 - Direktlinks zu Raidbots/SimulationCraft für genauere, individuelle Werte
 
 ## Was bewusst fehlt (und warum)
@@ -31,8 +32,6 @@ Grund auf neu; dieses README beschreibt den angestrebten Funktionsumfang.
   zu Wowhead, Icy-Veins und Murlok.
 - **Crafting & Embellishments** – nicht enthalten.
 - **PvP** – nicht enthalten, reiner PvE-Fokus.
-- **Sprachen** – nur Deutsch (Englisch bleibt als technischer Fallback für
-  fehlende Übersetzungen).
 
 ## Daten aktuell halten
 

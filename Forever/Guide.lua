@@ -2,7 +2,7 @@ local _,G=...
 local B,T=G.FBook,G.FText
 local de={
     Agility="Beweglichkeit",Armor="Rüstung",["Attack Power"]="Angriffskraft",["Critical Strike"]="Kritischer Trefferwert",
-    Defense="Verteidigung",Dodge="Ausweichen",Expertise="Waffenkunde",Haste="Tempo",["Healing Power"]="Heilkraft",
+    Defense="Verteidigung",Dodge="Ausweichen",Avoidance="Vermeidung",Expertise="Waffenkunde",Haste="Tempo",["Healing Power"]="Heilkraft",
     Hit="Trefferchance",Intellect="Intelligenz",MP5="Mana je 5 Sek.",["Spell Pierce"]="Zauberdurchschlag",
     ["Spell Power"]="Zaubermacht",Spirit="Willenskraft",Stamina="Ausdauer",Strength="Stärke",
     ["Weapon DPS"]="Waffen-DPS",["Weapon Damage"]="Waffenschaden",["Weapon Skill"]="Waffenfertigkeit",
@@ -38,10 +38,23 @@ local function fmt(n,percent)
     local text=string.format("%.2f",n):gsub("0+$",""):gsub("%.$","")
     return (G.FDe and text:gsub("%.",",") or text)..(percent and "%" or "")
 end
-local function target(name,goal,actual,percent)
-    local right=fmt(goal,percent)
-    if actual then right=fmt(actual,percent).." / "..right end
-    B.head(name,right,actual,goal)
+function B.target(name,goal,actual,percent,explanation)
+    if not actual then
+        B.row(name,nil,T("Ziel  ","Target  ")..fmt(goal,percent),"gold")
+        return
+    end
+    local delta=actual-goal
+    local style=delta<0 and "below" or delta>0 and "over" or "met"
+    local difference=style=="met" and T("Erreicht","Met") or (delta>0 and "+" or "−")..fmt(math.abs(delta))
+    local right=fmt(actual).." / "..fmt(goal,percent).."    "..difference
+    local note=explanation or T("Der goldene Strich markiert das Raid-Ziel. ","The gold line marks the raid target. ")
+    if style=="met" then
+        note=note..T("Ziel erreicht.","Target reached.")
+    else
+        local amount=fmt(math.abs(delta))..(percent and T(" Prozentpunkte"," percentage points") or "")
+        note=note..amount..(delta<0 and T(" unter dem Ziel."," below target.") or T(" über dem Ziel."," above target."))
+    end
+    B.meter(name,right,actual/goal,style,note)
 end
 local indices={Strength=1,Agility=2,Stamina=3,Intellect=4,Spirit=5}
 local function stat(s)
@@ -63,20 +76,31 @@ function B.pages.guide(class,key,opt)
     if own then
         B.hint(T("Wähle oben deine Rolle. Sie wird für diese Talentgruppe gespeichert.","Choose your role above. Grimoire remembers it for this talent group."))
     end
-    B.head(T("Wertepriorität","Stat priority"),"Icy Veins")
-    for i,s in ipairs(g.stats) do B.row(i.."    "..label(s),nil,own and stat(s) or nil,"good") end
+    B.head(T("Wertepriorität","Stat priority"),g.url:find("method.gg",1,true) and "Method" or "Icy Veins")
+    local count=#g.stats
+    for i,s in ipairs(g.stats) do
+        local note=T("Rang ","Rank ")..i..T(" von "," of ")..count..". "..
+            T("Je länger der Balken, desto höher die Priorität. Die Länge zeigt keinen Sollwert.",
+              "Longer bars indicate higher priority. Length represents rank, not a stat target.")
+        B.meter("|cffe5bf79#"..i.."|r   "..label(s),own and stat(s) or nil,(count-i+1)/count,"rank",note,count)
+    end
     if g.hitCap or g.expertiseCap or g.defenseCap then
         local level=readStat(UnitLevel,"player")
         local live=own and level and level>=60
         B.head(T("Ziele gegen Raidbosse","Raid boss targets"),T("Stufe 60","Level 60"))
-        if g.hitCap then target(hitNames[g.hitType],g.hitCap,live and hit(g.hitType),true) end
-        if g.expertiseCap then target(label("Expertise"),g.expertiseCap,live and readStat(GetExpertise),true) end
+        if g.hitCap then B.target(hitNames[g.hitType],g.hitCap,live and hit(g.hitType),true) end
+        if g.expertiseCap then B.target(label("Expertise"),g.expertiseCap,live and readStat(GetExpertise),true) end
         if g.defenseCap then
             local base,bonus=readStat(UnitDefenseSkill,"player")
-            target(label("Defense"),g.defenseCap,live and base and bonus and base+bonus)
+            B.target(label("Defense"),g.defenseCap,live and base and bonus and base+bonus)
         end
-        B.hint(T("Richtwerte für Bosskämpfe. Der Vergleich nutzt die Werte des Charakterfensters. Boni für einzelne Zauber können abweichen.",
-                 "Boss targets use character sheet values. Bonuses limited to specific abilities may differ."))
+        if live then
+            B.hint(T("Ist / Ziel und Abweichung laut Charakterfenster. Der Goldstrich zeigt das Ziel. Boni für einzelne Zauber können abweichen.",
+                     "Current / target and difference from your character sheet. Gold marks the target. Spell-specific bonuses may differ."))
+        else
+            B.hint(T("Der Live-Vergleich erscheint für deine Klasse ab Stufe 60.",
+                     "Live comparisons appear for your own class at level 60."))
+        end
     end
     B.head(T("Dein nächster Schritt","Next steps"))
     for _,p in ipairs({{"budget",T("Einstieg","Budget")},{"pre","Pre-Raid"},{"raid","Raid"}}) do
@@ -92,6 +116,15 @@ function B.pages.guide(class,key,opt)
     end
     B.link(g.url)
 end
+
+local stats=CreateFrame("Frame")
+for _,name in ipairs({"COMBAT_RATING_UPDATE","PLAYER_DAMAGE_DONE_MODS","PLAYER_TALENT_UPDATE","UPDATE_SHAPESHIFT_FORM","SKILL_LINES_CHANGED"}) do
+    stats:RegisterEvent(name)
+end
+stats:RegisterUnitEvent("UNIT_STATS","player")
+stats:SetScript("OnEvent",function()
+    if G.GetActiveTab()=="guide" and G.IsOwnClassSelected() then B.schedule() end
+end)
 
 function B.search(id)
     local name=C_Item.GetItemNameByID(id)

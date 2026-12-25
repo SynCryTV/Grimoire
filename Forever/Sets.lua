@@ -52,6 +52,110 @@ local function details(e,tier,base)
         B.item(c,T("Hergestellte Alternative","Crafted alternative"),status,tone)
     end
 end
+-- The passive bonus records use placeholder art and internal spell names.
+-- Only the illustration changes. Tooltips and descriptions use the real bonus.
+local effects={}
+local function effect(iconSpell,de,en,...)
+    local display={iconSpell,T(de,en)}
+    for i=1,select("#",...) do effects[select(i,...)]=display end
+end
+effect(6673,"Angriffskraft","Attack power",9336,30771,30772,1335843)
+effect(1459,"Zaubermacht","Spell power",9346,14047,1335846)
+effect(19740,"Stärke","Strength",13198,14492)
+effect(12051,"Manaregeneration","Mana regeneration",18378)
+effect(1126,"Alle Widerstände","All resistances",18679)
+effect(139,"Lebensregeneration","Health regeneration",21347)
+effect(17,"Schutzschild","Protective shield",27778)
+effect(5782,"Furcht","Fear",27780)
+effect(13750,"Energiegewinn","Energy gain",27787)
+effect(122,"Einfrieren","Freeze",27867)
+effect(29166,"Managewinn","Mana gain",450527,450576,450577)
+effect(2061,"Heilung beim Zaubern","Healing on cast",450585)
+effect(2687,"Heilung und Wut","Healing and rage",450587)
+effect(774,"Kraft der Wildnis","Wild energy",450608)
+effect(20217,"Magie des Lichts","Divine magic",450625)
+effect(403,"Kraft des Sturms","Storm power",450626)
+effect(3045,"Tempo","Haste",1300934,1300945,1300951,1300957,1300968)
+effect(1130,"Trefferchance","Hit chance",1300940,1300947,1300955,1300956,1300959,1300966)
+effect(871,"Verteidigung","Defense",1300942,1300949,1300970)
+effect(774,"Willenskraft","Spirit",1300943,1300948,1300954,1300960)
+effect(19878,"Gegen Dämonen","Against demons",1301073,1301075,1301094)
+effect(1495,"Waffenkunde","Expertise",1301076,1301083,1301096)
+effect(2061,"Heilung und Schaden","Healing and damage",1301077,1301080,1301085,1301093)
+effect(1494,"Gegen Wildtiere","Against beasts",1301078)
+effect(19880,"Gegen Elementare","Against elementals",1301079,1301090,1301092)
+effect(879,"Gegen Untote","Against undead",1301084,1301087)
+effect(5225,"Gegen Humanoide","Against humanoids",1301088,1301095)
+effect(5215,"Verlangsamung entfernen","Snare removal",1302698)
+effect(2983,"Bewegungstempo","Movement speed",1302708)
+effect(1044,"Bewegungsfreiheit","Root removal",1302712)
+effect(72,"Stille","Silence",1302716)
+effect(676,"Entwaffnen","Disarm",1302718)
+effect(18499,"Entwaffnung aufheben","Disarm removal",1302721)
+
+local abilities={
+    [1300975]=16689,[1300999]=2637,[1301005]=5209,[1301006]=20484,[1301012]=1499,[1301013]=2139,
+    [1301014]=1022,[1301015]=2878,[1301036]=853,[1301041]=6346,[1301045]=9484,[1301047]=408,
+    [1301051]=8512,[1301053]=2484,[1301059]=5394,[1301068]=710,[1301069]=5246,[1301071]=1161,
+    [1301242]=5570,[1301247]=1322605,[1301249]=22812,[1301250]=18562,[1301252]=19434,
+    [1301488]=12042,[1301694]=20473,[1301697]=25771,[1301702]=20271,[1301703]=402174,
+    [1301706]=1309636,[1301708]=2098,[1301709]=17364,[1301711]=16166,[1301713]=1239243,
+    [1301715]=1454,[1301721]=2687,[1301722]=12975,
+}
+local function emblem(row)
+    local f=CreateFrame("Frame",nil,row)
+    f:SetPoint("LEFT",9,0)
+    f:SetSize(38,38)
+    local edge=f:CreateTexture(nil,"BACKGROUND")
+    edge:SetAllPoints()
+    edge:SetTexture("Interface\\Buttons\\WHITE8x8")
+    edge:SetGradient("VERTICAL",CreateColor(.52,.32,.13),CreateColor(1,.85,.53))
+    local inset=f:CreateTexture(nil,"BORDER")
+    inset:SetPoint("TOPLEFT",1,-1)
+    inset:SetPoint("BOTTOMRIGHT",-1,1)
+    inset:SetColorTexture(.045,.033,.027)
+    f.art=f:CreateTexture(nil,"ARTWORK")
+    f.art:SetPoint("TOPLEFT",3,-3)
+    f.art:SetPoint("BOTTOMRIGHT",-3,3)
+    f.art:SetTexCoord(.07,.93,.07,.93)
+    local gem=f:CreateTexture(nil,"OVERLAY")
+    gem:SetTexture("Interface\\AddOns\\GrimoireForever\\Core\\UI\\Binding")
+    gem:SetTexCoord(.006,.079,.006,.079)
+    gem:SetSize(10,10)
+    gem:SetPoint("CENTER",f,"TOP",0,-1)
+    f.check=G.CreateEquippedMark(f)
+    return f
+end
+local function showBonus(bonus,worn,key)
+    local id,n=bonus.spell,bonus.count
+    local active=worn>=n
+    local effectInfo=effects[id]
+    local iconSpell=effectInfo and effectInfo[1] or abilities[id]
+    if id==1301488 then
+        if key=="fire-mage" then iconSpell=11129 elseif key=="frost-mage" then iconSpell=400647 end
+    elseif id==1301703 and key=="holy-priest" then iconSpell=401859 end
+    local spell=iconSpell and C_Spell.GetSpellInfo(iconSpell)
+    local title=effectInfo and effectInfo[2] or (spell and spell.name) or T("Setbonus","Set bonus")
+    local needed=n-worn
+    local status=active and T("Aktiv","Active") or T("Noch "..needed,needed.." more")
+    local description=C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(id)
+    if not description or description=="" then description=T("Details im Tooltip","Hover for details") end
+    local heading=n..T(" Teile  ·  "," pieces  ·  ")..title
+    local row=B.row(heading,description,status,active and "good" or "dim",nil,nil,heading,"bonus")
+    row.entry={kind="spell",id=id}
+    row.emblem=row.emblem or emblem(row)
+    local f=row.emblem
+    if spell and spell.iconID then
+        f.art:SetTexture(spell.iconID)
+        f.art:SetTexCoord(.07,.93,.07,.93)
+    else
+        G.SetSigil(f.art,9)
+    end
+    f:SetAlpha(active and 1 or .74)
+    f.check:SetShown(active)
+    if active then row.bg:SetColorTexture(.70,.47,.16,.13) end
+    f:Show()
+end
 function B.pages.sets(class,key,opt)
     local tier=opt.tier or "t05"
     local set,sets,index=G.FSet(class,key,tier,opt)
@@ -109,13 +213,6 @@ function B.pages.sets(class,key,opt)
         end
     end
     B.head(T("Setboni","Set bonuses"),worn.." / "..#set.items,worn,#set.items)
-    for _,bonus in ipairs(set.bonuses) do
-        local goal=bonus.count
-        local on=worn>=goal
-        local text=C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(bonus.spell)
-        local title=goal..T(" Teile"," pieces")
-        B.item({id=bonus.spell,kind="spell",name=title},text and text~="" and text or title,
-            on and T("Aktiv","Active") or T("Ab ","At ")..goal,on and "good" or "dim",nil,title)
-    end
+    for _,bonus in ipairs(set.bonuses) do showBonus(bonus,worn,key) end
     B.link(links[tier] or links.t0)
 end

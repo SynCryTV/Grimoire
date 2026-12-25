@@ -1,5 +1,17 @@
 # Grimoire Forever
 
+## 1.0.0
+
+**Grimoire Forever is ready for WoW Forever 1.60.1.** Open the book with **/grimforever** or click the book icon in your character window or the Auction House. Select your role and build to see recommendations.
+
+- Compare budget, pre-raid and raid gear for all nine classes and 28 roles. Check trinkets, enchants, consumables and the items in your bags.
+- See stat priorities as bars, with separate progress meters for documented stat targets.
+- Track T0, T0.5 and T1 pieces, quests, crafted alternatives and set bonuses with distinct icons.
+- Plan for each raid with effective fire and nature resistance and adjustable targets for your role.
+- Click anywhere on the book icon, even when another addon makes the window title draggable. Copy guide links below the book without covering the last row.
+
+Existing beta settings and character choices carry over.
+
 ## 1.0.0-beta.1
 
 **First public beta for WoW Forever 1.60.1.** Open the book with **/grimforever** or use the minimap button. Pick your role at the top. Your character remembers the choice for each talent group.

@@ -1,10 +1,12 @@
-"""Package the Forever client only. Upload requires a matching Forever beta tag."""
+"""Package the Forever client only. Upload requires a matching Forever tag."""
 import argparse
 import hashlib
 import os
 from pathlib import Path
 import re
 import runpy
+import subprocess
+import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,8 +27,8 @@ def manifest():
         if "## " + field not in lines:
             raise ValueError(f"Bad metadata: {field}")
     version, = [line.split(": ", 1)[1] for line in lines if line.startswith("## Version: ")]
-    if not re.fullmatch(r"\d+\.\d+\.\d+-beta\.[1-9]\d*", version):
-        raise ValueError("Expected a beta version")
+    if not re.fullmatch(r"\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?", version):
+        raise ValueError("Expected a stable or beta Forever version")
     modules = [line.replace("\\", "/") for line in lines if line.strip() and not line.startswith("#")]
     if len(set(modules)) != len(modules) or any(
         not re.fullmatch(r"(?:Core/(?:UI/)?\w+|Content/Settings|Forever/(?:Data/)?\w+)\.lua", m)
@@ -74,16 +76,46 @@ def metadata(versions, version):
     changes = current.partition("\n")[2].strip()
     if not changes:
         raise ValueError("Missing release notes")
-    return {"displayName": f"Grimoire Forever v{version}", "releaseType": "beta",
+    return {"displayName": f"Grimoire Forever v{version}", "releaseType": "beta" if "-beta." in version else "release",
             "gameVersions": ids, "isMarkedForManualRelease": False,
             "changelog": changes, "changelogType": "markdown"}
+
+
+def mirror_github(api, tag, target, meta):
+    """Reuse the exact release ZIP on retries. Leave the Retail latest pointer alone."""
+    repo = api["REPO"]
+    with tempfile.TemporaryDirectory() as work:
+        folder = Path(work)
+        notes = folder / "notes.md"
+        notes.write_text(meta["changelog"] + "\n", encoding="utf-8")
+        if subprocess.run(["gh", "release", "view", tag, "--repo", repo],
+                          stdout=subprocess.DEVNULL).returncode:
+            subprocess.run(["gh", "release", "create", tag, str(target), "--repo", repo,
+                            "--title", meta["displayName"], "--verify-tag", "--latest=false",
+                            "--notes-file", str(notes)], check=True)
+        release = api["github"](f"releases/tags/{tag}")
+        if (release["draft"] or release["prerelease"] or release["tag_name"] != tag
+                or (release["body"] or "").replace("\r\n", "\n").strip() != meta["changelog"]):
+            raise ValueError("Mismatched GitHub release or notes")
+        asset, = [a for a in release["assets"] if a["name"] == target.name and a["state"] == "uploaded"]
+        subprocess.run(["gh", "release", "download", tag, "--repo", repo, "--pattern", target.name,
+                        "--dir", str(folder)], check=True)
+        downloaded = folder / target.name
+        data = downloaded.read_bytes()
+        if asset["digest"] != "sha256:" + hashlib.sha256(data).hexdigest():
+            raise ValueError("GitHub release digest mismatch")
+        with zipfile.ZipFile(downloaded) as remote, zipfile.ZipFile(target) as local:
+            if remote.namelist() != local.namelist() or any(
+                    remote.read(f) != local.read(f) for f in local.namelist()):
+                raise ValueError("GitHub ZIP contents differ from the tested Forever build")
+        target.write_bytes(data)
 
 
 def publish(version, target):
     tag = "forever-v" + version
     if (os.getenv("GITHUB_REF") != "refs/tags/" + tag or os.getenv("GITHUB_EVENT_NAME") != "push"
             or os.getenv("GITHUB_REPOSITORY") != "SynCryTV/Grimoire"):
-        raise ValueError("Only a matching Forever beta tag can publish this package")
+        raise ValueError("Only a matching Forever tag can publish this package")
     api = runpy.run_path(str(ROOT / ".github/publish.py"))
     if api["PROJECT"] != 1702360:
         raise ValueError("Wrong CurseForge project")
@@ -97,14 +129,18 @@ def publish(version, target):
             print(f"Already uploaded. {status['target_url']}")
             return
     meta = metadata(api["curseforge"]("game/wow/versions"), version)
-    print(f"WoW Forever {GAME} only, type {FOREVER}, versions {meta['gameVersions']}, beta", flush=True)
+    if github("commits/forever")["sha"] != sha:
+        raise ValueError("This tag is no longer the Forever branch tip")
+    if meta["releaseType"] == "release":
+        mirror_github(api, tag, target, meta)
+    print(f"WoW Forever {GAME} only, type {FOREVER}, versions {meta['gameVersions']}, {meta['releaseType']}", flush=True)
     file_id = api["upload"](target, meta)
     url = f"https://www.curseforge.com/wow/addons/grimoire/files/{file_id}"
     print(f"CurseForge accepted {target.name}. {url}", flush=True)
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as log:
         print(f"[Grimoire Forever v{version}]({url}) submitted for WoW Forever {GAME}.", file=log)
     github(f"statuses/{sha}", "-f", "state=success", "-f", f"context={context}",
-           "-f", f"target_url={url}", "-f", f"description=CurseForge beta file {file_id}")
+           "-f", f"target_url={url}", "-f", f"description=CurseForge Forever file {file_id}")
 
 
 if __name__ == "__main__":

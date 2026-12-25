@@ -3,7 +3,7 @@
 ## Notes: Forever PvE guide, gear lists, dungeon sets, raid tokens and preparation.
 ## Notes-deDE: PvE-Ratgeber für Forever mit Ausrüstung, Dungeonsets, Raidmarken und Vorbereitung.
 ## Author: Ravyniel
-## Version: 1.0.0-beta.1
+## Version: 1.0.0
 ## SavedVariables: GrimoireForeverDB
 ## SavedVariablesPerCharacter: GrimoireForeverCharDB
 ## IconTexture: Interface\AddOns\GrimoireForever\icon

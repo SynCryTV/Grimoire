@@ -27,6 +27,7 @@ G.content = content
 G.ResetPageScroll = G.SmoothScroll(scroll, content)
 
 local top, bottom = G.PAGE_TOP, G.PAGE_BOTTOM
+local dockSpace = 0
 local pageHeight, viewportCallbacks = 1, {}
 function G.RegisterOnViewportChanged(callback)
     viewportCallbacks[#viewportCallbacks + 1] = callback
@@ -35,7 +36,7 @@ end
 function G.MaxContentHeight()
     local scale = panel:GetEffectiveScale() / UIParent:GetEffectiveScale()
     local available = (UIParent:GetHeight() - 24) / scale
-    return math.max(100, math.floor(available - top - bottom))
+    return math.max(100, math.floor(available - top - bottom - dockSpace))
 end
 
 local function PositionPanel()
@@ -82,6 +83,21 @@ local function Resize(animated)
     end
 end
 
+-- A source link always ends its page. Keep that row visible when the bar
+-- needs some of the viewport, including at the screen edge and while dragging.
+function G.ReserveSourceDock(height)
+    if height == dockSpace then return end
+    dockSpace = height
+    if height > 0 then Resize(false) end
+    panel:SetClampRectInsets(-4, 4, 8, -8 - dockSpace)
+    if height > 0 then
+        G.ResetPageScroll()
+        scroll:SetVerticalScroll(math.max(0, pageHeight - G.MaxContentHeight()))
+    else
+        Resize(false)
+    end
+end
+
 function G.SetPanelContentHeight(height, folding)
     pageHeight = math.max(1, math.ceil(height or 1))
     content:SetHeight(pageHeight)
@@ -105,7 +121,17 @@ function G.AttachToggle(parent, auction)
     toggles[parent] = button
     button:SetSize(27,27)
     button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", auction and -55 or -38, -7)
-    button:SetFrameLevel(parent:GetFrameLevel()+80)
+    -- Forever's draggable TitleContainer (level 510) overlaps the top 14 px.
+    -- Keep input on the icon itself so the glow never steals a drag or the X.
+    local function PositionAboveTitle()
+        local title = parent.TitleContainer or parent
+        button:SetFrameLevel(math.max(parent:GetFrameLevel() + 80, title:GetFrameLevel() + 1))
+    end
+    PositionAboveTitle()
+    parent:HookScript("OnShow", PositionAboveTitle)
+    button:SetHitRectInsets(0, 0, 0, 0)
+    button:EnableMouse(true)
+    button:RegisterForClicks("LeftButtonUp")
     button:SetNormalTexture("Interface\\AddOns\\GrimoireForever\\icon")
     button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     local edge = button:CreateTexture(nil, "OVERLAY")

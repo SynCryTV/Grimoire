@@ -5,6 +5,50 @@ local raids={
     {"Hyjal Summit",T("Hyjalgipfel","Hyjal Summit"),20,13,T("Hyjal · Nordrassil","Mount Hyjal · Nordrassil")},
     {"Onyxia",T("Onyxias Hort","Onyxia’s Lair"),40,1,T("Düstermarschen","Dustwallow Marsh")},
 }
+local damage=Enum and Enum.Damageclass or {}
+local fire,nature=damage.Fire or 2,damage.Nature or 3
+local schools={
+    [fire]={label=T("Feuerwiderstand","Fire resistance"),short=T("Feuer","Fire"),
+        buff=T("Aura des Feuerwiderstands oder Totem des Feuerwiderstands","Fire Resistance Aura or Fire Resistance Totem")},
+    [nature]={label=T("Naturwiderstand","Nature resistance"),short=T("Natur","Nature"),
+        buff=T("Aspekt der Wildnis oder Totem des Naturwiderstands","Aspect of the Wild or Nature Resistance Totem")},
+}
+-- The max-rank party buffs (19900/10538, 20190/10601) grant 60.
+-- This comparison is a planning aid, not a gear check or an attunement.
+local baseline=60
+for _,s in pairs(schools) do
+    s.options={}
+    for _,v in ipairs({30,50,60,75,100,125,150,175,200,250,300,315}) do
+        local text=s.short.."  ·  "..v..(v==baseline and " (Buff)" or "")
+        s.options[#s.options+1]={v,text}
+    end
+end
+local function resistances(raid,opt)
+    if not UnitResistance then return end
+    opt.resists=opt.resists or {}
+    local goals=opt.resists[raid] or {}
+    opt.resists[raid]=goals
+    local first,second=fire,nature
+    if raid~="Onyxia" then first,second=nature,fire end
+    B.head(T("Deine Widerstände","Your resistances"),T("Ist / Ziel","Current / target"))
+    for _,id in ipairs({first,second}) do
+        local s=schools[id]
+        -- Match the effective resistance displayed by the Forever character sheet.
+        local _,_,actual=UnitResistance("player",id)
+        if (issecretvalue and issecretvalue(actual)) or type(actual)~="number" then actual=nil end
+        local note=s.buff..T(" gewährt auf höchstem Rang +60. "," adds 60 at maximum rank. ")
+        B.target(s.label,goals[id] or baseline,actual,false,note)
+    end
+    B.pair(schools[first].options,goals[first] or baseline,function(v) goals[first]=v end,
+           schools[second].options,goals[second] or baseline,function(v) goals[second]=v end)
+    B.hint(T("60 entspricht einem Raidbuff auf höchstem Rang und dient als Orientierung. Du kannst beide Ziele je Raid und Rolle ändern.",
+             "60 is the value of a max-rank raid buff. You can adjust both targets for each raid and role."))
+end
+local resists=CreateFrame("Frame")
+resists:RegisterUnitEvent("UNIT_RESISTANCES","player")
+resists:SetScript("OnEvent",function()
+    if G.GetActiveTab()=="raids" then B.schedule() end
+end)
 local places={
     {"Blackrock Depths",T("Schwarzfelstiefen","Blackrock Depths")},
     {"Blackrock Spire",T("Schwarzfelsspitze","Blackrock Spire"),"UBRS","LBRS"},
@@ -83,14 +127,7 @@ function B.pages.raids(class,key,opt)
         local status,tone=B.state(amulet)
         B.item(amulet,T("Zugang · Amulett mitführen","Attunement · carry the amulet"),status,tone)
     end
-    if UnitResistance then
-        for school=2,3 do
-            local _,n=UnitResistance("player",school)
-            if (not issecretvalue or not issecretvalue(n)) and type(n)=="number" then
-                B.row(school==2 and T("Feuerwiderstand","Fire resistance") or T("Naturwiderstand","Nature resistance"),nil,tostring(n))
-            end
-        end
-    end
+    resistances(r[1],opt)
     local tier=G.FSet(class,key,"t1",opt)
     B.head(T("T1 · Marken","T1 · Tokens"),tier.label)
     local tokens={}

@@ -41,6 +41,7 @@ function F:HookScript(k,fn)
 end
 function F:fire(k,...) if self.scripts[k] then return self.scripts[k](self,...) end end
 function F:RegisterEvent(e) self.events[e]=true end
+function F:RegisterUnitEvent(e,unit) assert(unit=='player');self.events[e]=true end
 function F:UnregisterEvent(e) self.events[e]=nil end
 function F:IsShown() return self.shown end
 function F:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
@@ -83,6 +84,15 @@ function F:SetScale(v) self.scale=v end
 function F:GetEffectiveScale() return (self.parent and self.parent:GetEffectiveScale() or 1)*self:GetScale() end
 function F:SetFrameLevel(v) self.level=v end
 function F:GetFrameLevel() return self.level or 1 end
+function F:SetHitRectInsets(...) self.insets={...} end
+function F:SetClampRectInsets(...) self.clamp={...} end
+function F:SetFocus() self.focused=true end
+function F:ClearFocus()
+ if self.focused then self.focused=false; self:fire("OnEditFocusLost") end
+end
+function F:HighlightText() self.highlighted=self:GetText() end
+function F:EnableMouse(v) self.mouse=v end
+function F:RegisterForClicks(v) self.click=v end
 function F:SetPoint(...) self.anchor={...} end
 function F:ClearAllPoints() self.anchor=nil end
 function F:GetPoint() return unpack(self.anchor or {}) end
@@ -121,13 +131,18 @@ Minimap=CreateFrame("Frame",nil,UIParent)
 GameTooltip=CreateFrame("Frame",nil,UIParent)
 CharacterFrame=CreateFrame("Frame",nil,UIParent);CharacterFrame:Hide()
 AuctionHouseFrame=CreateFrame("Frame",nil,UIParent);AuctionHouseFrame:Hide()
+for _,host in ipairs({CharacterFrame,AuctionHouseFrame}) do
+ host.TitleContainer=CreateFrame("Frame",nil,host)
+ host.TitleContainer:SetFrameLevel(510)
+end
 GameTooltip_Hide=function() GameTooltip:Hide() end
 UISpecialFrames={};SlashCmdList={};ITEM_QUALITY_COLORS={[4]={r=.7,g=.2,b=1}}
 function CreateColor(...) return {...} end
 function GetLocale() return locale end
 function UnitClass() return player,player,1 end
 function UnitFactionGroup() return faction end
-function UnitLevel() return 60 end
+playerLevel=60
+function UnitLevel() return playerLevel end
 function UnitRace() return "Orc","Orc",2 end
 function GetInventoryItemID(unit,slot) return equipped[slot] end
 function UnitName() return "Tester" end
@@ -144,7 +159,13 @@ function GetTime() return 100 end
 function IsInInstance() return false,"none" end
 function IsInRaid() return false end
 function UnitStat() return 10,20,5,0 end
-function UnitResistance() return 50,50,5,0 end
+resistanceValues={[2]=60,[3]=15}
+function UnitResistance(unit,school)
+ assert(unit=="player")
+ local effective=assert(resistanceValues[school],"unexpected resistance school")
+ local base=player=="WARRIOR" and 10 or 0
+ return base,base,effective,effective-base
+end
 function UnitDefenseSkill() return 300,4 end
 function GetCombatRatingBonus() return 5.2 end
 for k in string.gmatch("GetHitModifier GetSpellHitModifier GetRangedHitModifier GetDodgeChance GetSpellBonusHealing GetExpertise", "%S+") do _G[k]=function() return 5,4 end end
@@ -185,12 +206,100 @@ SlashCmdList.GRIMOIRE("");Pump();assert(not G.panel:IsVisible())
 SlashCmdList.GRIMOIRE("");Pump();assert(G.panel:IsVisible())
 if locale=="enUS" then for _,m in ipairs(messages) do if m:find("geladen") or m:find("Befehle") then localeWarning=true end end end
 local tests,profiles,selects=0,0,0
+local copyKey=G.FText("Strg+C","Ctrl+C")
+local function checkDock(row)
+ row:Click()
+ local box=G.FBook.copy
+ local dock=box:GetParent()
+ local anchor,parent,edge,_,dy=dock:GetPoint()
+ assert(box:IsVisible() and box.focused and box:GetText()==row.detail:GetText() and box.highlighted==box:GetText())
+ assert(box:GetText():match("^https://") and dock:GetParent()==G.panel and dock:GetWidth()==G.panel:GetWidth())
+ assert(anchor=="TOP" and parent==G.panel and edge=="BOTTOM" and dy<0)
+ assert(G.panel.clamp[4]==dy-dock:GetHeight()-8)
+ local height=G.panel:GetHeight()+G.panel.clamp[3]-G.panel.clamp[4]
+ assert(height*G.panel:GetEffectiveScale()<=UIParent:GetHeight()*UIParent:GetEffectiveScale())
+ assert(GrimoirePageScroll:GetVerticalScroll()==math.max(0,G.content:GetHeight()-G.MaxContentHeight()))
+ return box
+end
+local function openSource()
+ for _,w in ipairs(widgets()) do
+  if w:IsVisible() and w.indicator and w.indicator:GetText()==copyKey then return checkDock(w) end
+ end
+ error("missing source on "..current)
+end
+local function checkClosed(box)
+ assert(not box:IsVisible() and not box.focused and G.panel.clamp[4]==-8)
+end
 local branch,hover,loot,details=0,0,0,0
 local function fireLoot(id,who,expect)
  local old=#messages
  Event("CHAT_MSG_LOOT","|Hitem:"..id.."::::::::|h[test]|h","Tester",nil,nil,nil,nil,nil,nil,nil,nil,nil,who)
  assert(#messages==old+expect,"loot mismatch "..current)
  loot=loot+1
+end
+local schools={[G.FText("Feuerwiderstand","Fire resistance")]=2,[G.FText("Naturwiderstand","Nature resistance")]=3}
+local function checkEmblems(expected)
+ local sets=G.GetActiveTab()=="sets"
+ local bonuses=0
+ for _,r in ipairs(widgets()) do
+  if r.heading and r:IsVisible() then
+   if sets and r.entry and r.entry.kind=="spell" then
+    assert(r.emblem and r.emblem:IsVisible(),current.." missing set emblem "..r.entry.id)
+    bonuses=bonuses+1
+   else
+    assert(not (r.emblem and r.emblem:IsVisible()),current.." stale set emblem")
+   end
+  end
+ end
+ if sets then assert(bonuses>0,current.." missing set bonuses") end
+ if expected then assert(bonuses==expected,current.." emblem count "..bonuses.." / "..expected) end
+end
+local function checkMeters(key,opt,defaults)
+ local tab=G.GetActiveTab()
+ local raid=tab=="raids" and opt.route~="farm"
+ local seen={}
+ local ranks,targets,previous=0,0,math.huge
+ for _,r in ipairs(widgets()) do
+  local m=r.meter
+  if m and m.marker:IsVisible() then assert(tab=="guide" or raid,key.." stale target on "..tab) end
+  if m and r:IsVisible() and m.track:IsShown() then
+   assert(tab=="guide" or raid,key.." stale meter on "..tab)
+   if m.style=="rank" then
+    assert(tab=="guide",key.." rank on "..tab)
+    local width=m.fill:GetWidth()
+    assert(m.fill:IsShown() and width>0 and width<previous,key.." rank width #"..(ranks+1))
+    assert(not (m.marker and m.marker:IsShown()),key.." target marker on rank")
+    ranks,previous=ranks+1,width
+   else
+    assert(m.style=="below" or m.style=="met" or m.style=="over",key.." invalid target style")
+    assert(m.marker:IsVisible(),key.." missing raid target marker")
+    targets=targets+1
+    if raid then
+     local school=assert(schools[r.heading:GetText()],key.." unknown resistance")
+     assert(not seen[school],key.." duplicate resistance");seen[school]=true
+     local actual=resistanceValues[school]
+     local goal=defaults and 60 or opt.resists[opt.raid or "Barrow Deeps"][school] or 60
+     local style=actual<goal and "below" or actual==goal and "met" or "over"
+     assert(m.style==style,key.." resistance style #"..school)
+     assert(r.indicator:GetText():match("^"..actual.."%s*/%s*"..goal.."%s"),key.." wrong resistance #"..school)
+    end
+   end
+  end
+ end
+ if tab=="guide" then
+  local builds=G.FGuideVariants and G.FGuideVariants[key]
+  local guide=builds and builds[opt.variant] or G.FGuide[key]
+  assert(ranks==#guide.stats,key.." rank count "..ranks.." / "..#guide.stats)
+  local expected=0
+  if playerLevel>=60 and G.IsOwnClassSelected() then
+   for _,cap in ipairs({"hitCap","expertiseCap","defenseCap"}) do
+    if guide[cap] then expected=expected+1 end
+   end
+  end
+  assert(targets==expected,key.." raid targets at level "..playerLevel..": "..targets.." / "..expected)
+ elseif raid then
+  assert(targets==2,key.." expected fire and nature resistance meters")
+ end
 end
 for i,class in ipairs(G.FClassOrder) do
  player=class; G.charDB.roles={}; active=1; Event("PLAYER_ENTERING_WORLD")
@@ -242,6 +351,12 @@ for i,class in ipairs(G.FClassOrder) do
     if ready then
      tests=tests+1
      assert(G.content:GetHeight()>1)
+     if tab=="guide" then
+      playerLevel=59;G.FBook.refresh();Pump();checkMeters(key,opt)
+      playerLevel=60;Event("PLAYER_LEVEL_UP",60);Pump()
+     end
+     checkMeters(key,opt,true)
+     checkEmblems()
      local sc=GrimoirePageScroll
      if G.content:GetHeight()>sc:GetHeight() then
       sc:fire("OnMouseWheel",-1);Pump();assert(sc:GetVerticalScroll()>0)
@@ -254,13 +369,13 @@ for i,class in ipairs(G.FClassOrder) do
         n=n+1
         assert(w.heading:GetText()~="" or w.detail:GetText()~="",current.." blank row")
         if w.entry then
-         assert(not w.detail.wrap,"stale wrap "..current)
+         if tab~="sets" or w.entry.kind~="spell" then assert(not w.detail.wrap,"stale wrap "..current) end
          w:fire("OnEnter"); assert(GameTooltip:IsShown()); w:fire("OnLeave");assert(not GameTooltip:IsShown())
          hover=hover+1
          if tab=="gear" or tab=="trinkets" then shown=shown+1 end
          if tab=="trinkets" then selectedTrinket=w end
-        elseif w.indicator:GetText()=="Ctrl+C" then
-         w:Click();assert(G.FBook.copy:GetText():match("^https://")); G.FBook.copy:fire("OnEscapePressed")
+        elseif w.indicator:GetText()==copyKey then
+         local box=checkDock(w); box:fire("OnEscapePressed"); checkClosed(box)
         end
        end
        if w.kind=="DropdownButton" and w.menu and #w.menu>0 and w~=G.classDropdown and w~=G.specDropdown then
@@ -269,6 +384,7 @@ for i,class in ipairs(G.FClassOrder) do
         assert(selected,"no selection for "..current.." / "..menu[1].text)
         for pos=1,#menu do
          w.menu[pos].click();Pump();branch=branch+1
+         if tab=="guide" or tab=="raids" then checkMeters(key,opt) end
          assert(w.menu[pos].chosen(),"selection failed "..current.." / "..menu[pos].text)
         end
         w.menu[selected].click();Pump();selects=selects+1
@@ -286,21 +402,25 @@ for i,class in ipairs(G.FClassOrder) do
        return menus
       end
       local menus=pageMenus()
+      assert(#menus==4,key.." missing resistance selectors")
       local linked={}
       for i=1,#menus[2].menu do
-       menus[2].menu[i].click()
+       menus[2].menu[i].click();Pump();checkMeters(key,opt,true)
+       resistanceValues[3]=75;Event("UNIT_RESISTANCES","player");Pump();checkMeters(key,opt,true)
+       resistanceValues[3]=15;Event("UNIT_RESISTANCES","player");Pump();checkMeters(key,opt,true)
        for _,w in ipairs(widgets()) do
         if w:IsVisible() and w.entry and w.entry.token and w.action then
          local id=w.entry.id
          linked[id]=true
          w:Click();assert(G.GetActiveTab()=="sets" and opt.tier=="t1" and opt.piece==id)
-         btn:Click()
+         checkEmblems();btn:Click();checkEmblems()
         end
        end
       end
       local tier=G.FSet(class,key,"t1",opt)
       for _,e in ipairs(tier.items) do assert(linked[e.id],"unlinked T1 "..e.id) end
       menus[1].menu[2].click(); assert(opt.route=="farm")
+      checkMeters(key,opt)
       local farm=pageMenus()
       local choices=farm[#farm]
       assert(#choices.menu>3)
@@ -323,6 +443,7 @@ for i,class in ipairs(G.FClassOrder) do
        for idx,set in ipairs(G.FSets[class][tier]) do
         menus[2].menu[idx+1].click()
         assert(G.FSet(class,key,tier,opt)==set)
+        checkEmblems(#set.bonuses)
         if tier~="t0" then
          local buttons={}
          for _,w in ipairs(widgets()) do
@@ -358,6 +479,7 @@ for i,class in ipairs(G.FClassOrder) do
        if w:IsVisible() and w.heading and w.indicator and w.action and w.heading:GetText()=="Pre-Raid" then
         seen=seen+1
         w:Click();Pump();assert(G.GetActiveTab()=="gear" and opt.phase=="pre")
+        checkMeters(key,opt)
         btn:Click();Pump()
        end
       end
@@ -403,16 +525,53 @@ GrimoireMinimapButton:fire("OnDragStart"); Pump();GrimoireMinimapButton:fire("On
 GrimoireMinimapButton:Click();Pump();assert(G.panel:IsVisible())
 GrimoireMinimapButton:Click();Pump();assert(not G.panel:IsVisible())
 GrimoireMinimapButton:Click();Pump();assert(G.panel:IsVisible())
+-- Forever's draggable title covers y=1..21 and ends 24 px before the X.
+local function testToggle(host)
+ local toggle
+ for _,w in ipairs(widgets()) do
+  if w.parent==host and w.kind=="Button" then assert(not toggle);toggle=w end
+ end
+ assert(toggle and toggle:IsVisible() and toggle.mouse and toggle.click=="LeftButtonUp")
+ local point,relative,anchor,x,y=toggle:GetPoint()
+ assert(point=="TOPRIGHT" and relative==host and anchor=="TOPRIGHT" and x<=-24)
+ assert(toggle:GetWidth()==27 and toggle:GetHeight()==27)
+ for _,v in ipairs(toggle.insets) do assert(v==0) end
+ for _,dy in ipairs({.5,13.5,26.5}) do
+  if dy-y>=1 and dy-y<21 then
+   assert(toggle:GetFrameLevel()>host.TitleContainer:GetFrameLevel(),"title intercepts upper icon")
+  end
+  toggle:fire("OnEnter");assert(GameTooltip:IsVisible() and GameTooltip:GetText()=="Grimoire Forever")
+  toggle:Click();Pump();assert(G.panel:IsVisible()==(dy~=13.5))
+  toggle:fire("OnLeave");assert(not GameTooltip:IsVisible())
+ end
+end
+current="character"
+G.ClosePanel();Pump();CharacterFrame.TitleContainer:SetFrameLevel(620);CharacterFrame:Show()
+testToggle(CharacterFrame)
+G.SetActiveTab("guide");Pump()
+local source=openSource()
+Event("BAG_UPDATE_DELAYED");Pump();assert(source:IsVisible() and source.focused)
+G.SetActiveTab("gear");Pump();checkClosed(source)
+openSource()
+CharacterFrame:Hide();Pump();assert(not G.panel:IsVisible())
+checkClosed(source)
 current="AH"
-G.ClosePanel();Pump();AuctionHouseFrame:Show()
+AuctionHouseFrame:Show()
 AuctionHouseFrame.SearchBar={SetSearchText=function(self,text) self.value=text end,StartSearch=function(self) self.ran=true end}
 Event("AUCTION_HOUSE_SHOW");Pump()
-for _,w in ipairs(widgets()) do
- if w.parent==AuctionHouseFrame and w.kind=="Button" and w:IsVisible() then w:Click(); Pump() end
-end
+testToggle(AuctionHouseFrame)
 assert(G.GetActiveTab()=="prep" and G.panel:IsVisible())
+openSource():ClearFocus();checkClosed(source)
+openSource():fire("OnEnterPressed");checkClosed(source)
+openSource()
+for _,w in ipairs(widgets()) do
+ if w.parent==source:GetParent() and w.kind=="Button" then w:Click() end
+end
+checkClosed(source);assert(G.panel:IsVisible())
+openSource()
 assert(G.FSearch("test") and AuctionHouseFrame.SearchBar.ran and AuctionHouseFrame.SearchBar.value=="test")
 AuctionHouseFrame:Hide();Event("AUCTION_HOUSE_CLOSED");Pump();assert(not G.FSearch("test"))
+checkClosed(source)
 G.OpenPanel();Pump()
 current="roles"
 local own=G.GetOwnSpecKey()
@@ -426,6 +585,7 @@ for _,wh in ipairs({{1280,720},{1600,900},{2560,1440},{3840,2160}}) do
   G.SetUIScale(scale); G.SetActiveTab("gear"); G.RefreshViewport(); Pump()
   assert(G.panel:GetHeight()*G.panel:GetScale()<=wh[2],"too tall")
   assert(G.panel:GetWidth()*G.panel:GetScale()<=wh[1],"too wide")
+  openSource():fire("OnEscapePressed");checkClosed(source)
  end
 end
 G.SetThemeMode("neutral");G.SetThemeMode("alliance");G.SetThemeMode("horde")

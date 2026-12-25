@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import sleep
+from threading import Event
 
 import requests
 from bs4 import BeautifulSoup
@@ -10,8 +11,9 @@ from bs4 import BeautifulSoup
 PAGES = ("https://www.icy-veins.com/wow-forever/", "https://www.method.gg/wow-forever/",
          "https://www.wowhead.com/forever/news/")
 TOOLTIPS = "https://nether.wowhead.com/forever/tooltip/"
-HEADERS = {"User-Agent": "GrimoireForever/1.0 (+https://github.com/SynCryTV/Grimoire)",
-           "Cache-Control": "no-cache"}
+HEADERS = {"User-Agent": "Grimoire-Scraper/4", "Accept-Language": "en-US,en;q=0.9",
+           "Accept-Encoding": "gzip, deflate"}
+denied = Event()
 TRANSIENT = {408, 429, 500, 502, 503, 504}
 
 
@@ -21,9 +23,12 @@ def download(url):
         raise ValueError(f"Not a Forever source: {url}")
     expected = "application/json" if url.startswith(TOOLTIPS) else "text/html"
     for attempt in range(3):
+        if denied.is_set():
+            raise ValueError("Import stopped after access was denied by a source")
         delay = 2 ** attempt
         try:
-            response = requests.get(url, headers=HEADERS, timeout=(6, 25), allow_redirects=False)
+            response = requests.get(url, headers={**HEADERS, "Accept": expected},
+                                    timeout=(6, 25), allow_redirects=False)
         except (requests.Timeout, requests.ConnectionError, requests.exceptions.ChunkedEncodingError):
             if attempt == 2:
                 raise
@@ -33,6 +38,8 @@ def download(url):
                 if response.url != url or mime != expected or not response.content:
                     raise ValueError(f"Unexpected response for {url}: {response.url}, {mime}")
                 return response.content
+            if response.status_code == 403:
+                denied.set()
             wait = response.headers.get("Retry-After")
             if wait and wait.isdecimal():
                 delay = max(delay, int(wait))

@@ -1,4 +1,5 @@
 """Network and output policy shared by the Forever importers."""
+import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import sleep
@@ -17,6 +18,15 @@ denied = Event()
 TRANSIENT = {408, 429, 500, 502, 503, 504}
 
 
+def request(url, expected):
+    options = {"timeout": (6, 25), "allow_redirects": False}
+    if os.getenv("GRIMOIRE_SHARED_CLIENT") == "1" and url.startswith(PAGES[:2]):
+        # Use the same connection pool as the regular guides. No disk/memory cache.
+        from http_client import _pooled_session
+        return _pooled_session(url).get(url, **options)
+    return requests.get(url, headers={**HEADERS, "Accept": expected}, **options)
+
+
 def download(url):
     """Fetch the exact public resource. Never follow redirects or fall back to stale data."""
     if not url.startswith((*PAGES, TOOLTIPS)):
@@ -27,8 +37,7 @@ def download(url):
             raise ValueError("Import stopped after access was denied by a source")
         delay = 2 ** attempt
         try:
-            response = requests.get(url, headers={**HEADERS, "Accept": expected},
-                                    timeout=(6, 25), allow_redirects=False)
+            response = request(url, expected)
         except (requests.Timeout, requests.ConnectionError, requests.exceptions.ChunkedEncodingError):
             if attempt == 2:
                 raise

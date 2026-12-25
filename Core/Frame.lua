@@ -1,6 +1,12 @@
 local ADDON_NAME, G = ...
 
-local panel = CreateFrame("Frame", "GrimoirePanel", CharacterFrame, "BackdropTemplate")
+local panel = CreateFrame("Frame", "GrimoireForeverPanel", UIParent, "BackdropTemplate")
+panel:SetFrameStrata("DIALOG")
+panel:SetMovable(true)
+panel:RegisterForDrag("LeftButton")
+panel:SetScript("OnDragStart", panel.StartMoving)
+panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
+table.insert(UISpecialFrames, "GrimoireForeverPanel")
 panel:SetSize(G.PANEL_WIDTH_DEFAULT, 500)
 panel:SetClampedToScreen(true)
 panel:SetClampRectInsets(-4, 4, 8, -8)
@@ -36,17 +42,19 @@ local function PositionPanel()
     panel:ClearAllPoints()
     local uiScale = UIParent:GetEffectiveScale()
     local ratio = panel:GetEffectiveScale() / uiScale
-    local relative = CharacterFrame:GetEffectiveScale() / uiScale
-    local right = CharacterFrame:GetRight()
-    local left = CharacterFrame:GetLeft()
+    local anchor = AuctionHouseFrame and AuctionHouseFrame:IsShown() and AuctionHouseFrame or CharacterFrame
+    if not anchor or not anchor:IsShown() then
+        panel:SetPoint("TOP", UIParent, "TOP", 0, -22 / ratio)
+        return
+    end
+    local relative = anchor:GetEffectiveScale() / uiScale
+    local right, left = anchor:GetRight(), anchor:GetLeft()
     local required = (panel:GetWidth() + 6) * ratio + 12
-    if not right or (right >= 0 and UIParent:GetWidth() - right * relative >= required) then
-        panel:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 6, 0)
-    elseif left and left * relative >= required and left * relative <= UIParent:GetWidth() then
-        panel:SetPoint("TOPRIGHT", CharacterFrame, "TOPLEFT", -6, 0)
+    if right and UIParent:GetWidth() - right * relative >= required then
+        panel:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, 0)
+    elseif left and left * relative >= required then
+        panel:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -6, 0)
     else
-        -- Narrow windows may have no space alongside the character pane.
-        -- Keep the navigation and the close button inside the viewport.
         panel:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -12 / ratio, -12 / ratio)
     end
 end
@@ -85,138 +93,57 @@ function G.RefreshViewport()
     Resize(false)
 end
 
--- Panel öffnet sich NICHT automatisch mit dem Charakterfenster -- dafür gibt
--- es einen kleinen Umschalt-Knopf direkt am Charakterfenster (wirkt weniger
--- überladen als ein sofortiges Auto-Öffnen). Schließt sich aber weiterhin
--- automatisch mit, wenn das Charakterfenster zugeht.
-CharacterFrame:HookScript("OnHide", function()
-    G.StopFade(panel)
-    panel:Hide()
-    panel:SetAlpha(G.GetWindowAlpha(panel))
-end)
-
-local toggleButton = CreateFrame("Button", "GrimoireToggleButton", CharacterFrame)
-toggleButton:SetSize(24, 24)
--- Außerhalb des Charakterfensters platzieren: Das Standard-UI verdeckt den
--- oberen rechten Innenbereich mit Portrait- und Schließen-Elementen.
-toggleButton:SetPoint("TOPRIGHT", CharacterFrame, "TOPRIGHT", -32, -6)
-toggleButton:SetFrameStrata("HIGH")
-toggleButton:SetFrameLevel(CharacterFrame:GetFrameLevel() + 100)
-toggleButton:SetToplevel(true)
-toggleButton:SetNormalTexture("Interface\\AddOns\\Grimoire\\icon")
-toggleButton:SetPushedTexture("Interface\\AddOns\\Grimoire\\icon")
-toggleButton:SetHighlightTexture("Interface\\AddOns\\Grimoire\\icon", "ADD")
-toggleButton:EnableMouse(false)
-
-local toggleGlow = toggleButton:CreateTexture(nil, "OVERLAY", nil, 7)
-toggleGlow:SetSize(44, 44)
-toggleGlow:SetPoint("CENTER")
-toggleGlow:SetAtlas("bags-glow-flash")
-G.Tint(toggleGlow, "edge")
-toggleGlow:SetBlendMode("ADD")
-
-local toggleSparkle = toggleButton:CreateTexture(nil, "OVERLAY", nil, 6)
-toggleSparkle:SetSize(34, 34)
-toggleSparkle:SetPoint("CENTER")
-toggleSparkle:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-G.Tint(toggleSparkle, "accent", .9)
-toggleSparkle:SetBlendMode("ADD")
-
-local toggleGlowPulse = toggleGlow:CreateAnimationGroup()
-toggleGlowPulse:SetLooping("REPEAT")
-local toggleGlowFadeIn = toggleGlowPulse:CreateAnimation("Alpha")
-toggleGlowFadeIn:SetOrder(1)
-toggleGlowFadeIn:SetFromAlpha(0.18)
-toggleGlowFadeIn:SetToAlpha(0.85)
-toggleGlowFadeIn:SetDuration(1.1)
-toggleGlowFadeIn:SetSmoothing("IN_OUT")
-local toggleGlowFadeOut = toggleGlowPulse:CreateAnimation("Alpha")
-toggleGlowFadeOut:SetOrder(2)
-toggleGlowFadeOut:SetFromAlpha(0.85)
-toggleGlowFadeOut:SetToAlpha(0.18)
-toggleGlowFadeOut:SetDuration(1.3)
-toggleGlowFadeOut:SetSmoothing("IN_OUT")
-toggleGlowPulse:Play()
-
-local toggleSparklePulse = toggleSparkle:CreateAnimationGroup()
-toggleSparklePulse:SetLooping("REPEAT")
-local toggleSparkleFadeIn = toggleSparklePulse:CreateAnimation("Alpha")
-toggleSparkleFadeIn:SetOrder(1)
-toggleSparkleFadeIn:SetFromAlpha(0.12)
-toggleSparkleFadeIn:SetToAlpha(0.9)
-toggleSparkleFadeIn:SetDuration(0.42)
-toggleSparkleFadeIn:SetSmoothing("OUT")
-local toggleSparkleFadeOut = toggleSparklePulse:CreateAnimation("Alpha")
-toggleSparkleFadeOut:SetOrder(2)
-toggleSparkleFadeOut:SetFromAlpha(0.9)
-toggleSparkleFadeOut:SetToAlpha(0.12)
-toggleSparkleFadeOut:SetDuration(1.65)
-toggleSparkleFadeOut:SetSmoothing("IN")
-toggleSparklePulse:Play()
-
-local function IsToggleHighlightEnabled()
-    return not G.db or G.db.highlightToggleButtons ~= false
-end
-
+local toggles = {}
 function G.RefreshToggleButtonHighlights()
-    if toggleGlow then
-        toggleGlow:SetShown(IsToggleHighlightEnabled())
-    end
-    if toggleSparkle then
-        toggleSparkle:SetShown(IsToggleHighlightEnabled())
-    end
-    if G.RefreshAuctionHouseToggleHighlight then
-        G.RefreshAuctionHouseToggleHighlight()
+    for _, button in pairs(toggles) do
+        button.edge:SetShown(not G.db or G.db.highlightToggleButtons)
     end
 end
-
-local function ShowToggleTooltip(self)
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:SetText(G.L("Grimoire"))
-    GameTooltip:AddLine(G.L("Klicken zum Öffnen/Schließen"), 0.8, 0.8, 0.8)
-    GameTooltip:Show()
+function G.AttachToggle(parent, auction)
+    if not parent or toggles[parent] then return end
+    local button = CreateFrame("Button", nil, parent)
+    toggles[parent] = button
+    button:SetSize(27,27)
+    button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", auction and -55 or -38, -7)
+    button:SetFrameLevel(parent:GetFrameLevel()+80)
+    button:SetNormalTexture("Interface\\AddOns\\GrimoireForever\\icon")
+    button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    local edge = button:CreateTexture(nil, "OVERLAY")
+    edge:SetSize(44,44)
+    edge:SetPoint("CENTER")
+    edge:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    edge:SetBlendMode("ADD")
+    G.Tint(edge, "accent")
+    button.edge = edge
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetText("Grimoire Forever")
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", GameTooltip_Hide)
+    button:SetScript("OnClick", function()
+        if auction and not panel:IsShown() then G.SetActiveTab("prep") end
+        G.TogglePanel()
+    end)
+    parent:HookScript("OnHide", function()
+        if panel:IsShown() and select(2,panel:GetPoint()) == parent then G.ClosePanel() end
+    end)
+    G.RefreshToggleButtonHighlights()
 end
-
--- Der Blizzard-Header kann die Mausinteraktion eines kleinen Kind-Buttons
--- teilweise abfangen. Eine transparente Klickfläche über dem Icon liefert
--- eine durchgehend zuverlässige 44x44-Fläche, ohne das Symbol zu strecken.
-local toggleHitArea = CreateFrame("Button", "GrimoireToggleHitArea", UIParent)
-toggleHitArea:SetSize(44, 44)
-toggleHitArea:SetPoint("CENTER", toggleButton, "CENTER")
-toggleHitArea:SetFrameStrata("TOOLTIP")
-toggleHitArea:SetFrameLevel(100)
-toggleHitArea:SetToplevel(true)
-toggleHitArea:RegisterForClicks("LeftButtonUp")
-toggleHitArea:SetScript("OnClick", function() G.TogglePanel() end)
-toggleHitArea:SetScript("OnEnter", ShowToggleTooltip)
-toggleHitArea:SetScript("OnLeave", GameTooltip_Hide)
-toggleHitArea:Hide()
-
-CharacterFrame:HookScript("OnShow", function()
-    toggleHitArea:Show()
-end)
-CharacterFrame:HookScript("OnHide", function()
-    toggleHitArea:Hide()
-end)
-if CharacterFrame:IsShown() then
-    toggleHitArea:Show()
+G.AttachToggle(CharacterFrame)
+if not CharacterFrame then
+    local wait=CreateFrame("Frame")
+    wait:RegisterEvent("ADDON_LOADED")
+    wait:SetScript("OnEvent",function(self)
+        if CharacterFrame then
+            G.AttachToggle(CharacterFrame)
+            self:UnregisterEvent("ADDON_LOADED")
+        end
+    end)
 end
-G.toggleButton = toggleButton
-
 function G.OpenPanel()
-    if not CharacterFrame:IsShown() then
-        ToggleCharacter("PaperDollFrame")
-    end
-
-    -- Mehrere gleichzeitig laufende WoW-Clients teilen sich beim Beenden
-    -- dieselben accountweiten SavedVariables. Die Auswahl darf deshalb beim
-    -- Öffnen nie von einer zuvor betrachteten Klasse stammen: immer die
-    -- tatsächliche Klasse/Spec dieses Clients verwenden. Der ausgelöste
-    -- Selection-Refresh setzt auch die aktive Hero-Spezialisierung neu.
-    if G.ResetSelectionToOwnSpec then
-        G.ResetSelectionToOwnSpec()
-    end
-
+    if not G.db then return end
+    G.ResetSelectionToOwnSpec()
     G.RefreshTheme()
     G.ResetPageScroll()
 

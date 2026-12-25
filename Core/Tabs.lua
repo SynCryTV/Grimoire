@@ -2,10 +2,11 @@ local ADDON_NAME, G = ...
 
 local TAB_DEFS = {
     { key = "guide", label = "Ratgeber", icon = 1 },
-    { key = "bisGear", label = "Beste Ausrüstung", short = "Ausrüstung", icon = 2 },
+    { key = "gear", label = "Beste Ausrüstung", short = "BiS", icon = 2 },
+    { key = "sets", label = "Sets", icon = 7 },
     { key = "trinkets", label = "Schmuckstücke", short = "Schmuck", icon = 3 },
-    { key = "enhancements", label = "Verstärkungen", short = "Veredelung", icon = 4 },
-    { key = "alerts", label = "Alarme", icon = 9 },
+    { key = "prep", label = "Vorbereitung", short = "Vorrat", icon = 4 },
+    { key = "raids", label = "Raids & Dungeons", short = "Raids", icon = 9 },
     { key = "settings", label = "Einstellungen", short = "Optionen", icon = 5 },
 }
 
@@ -37,7 +38,7 @@ local function CreateTabButton(index, def)
     stripe:SetColorTexture(.76, .56, .31)
     btn.stripe = stripe
     local gem = btn:CreateTexture(nil, "OVERLAY")
-    gem:SetTexture("Interface\\AddOns\\Grimoire\\Core\\UI\\Binding")
+    gem:SetTexture("Interface\\AddOns\\GrimoireForever\\Core\\UI\\Binding")
     gem:SetTexCoord(.006,.079,.006,.079)
     gem:SetSize(10,10)
     gem:SetPoint("CENTER", stripe, "CENTER")
@@ -50,7 +51,7 @@ local function CreateTabButton(index, def)
     icon:SetBlendMode("ADD")
     icon:SetVertexColor(.76,.71,.64)
     btn.icon = icon
-    local caption = G.Label(btn, "GameFontHighlightSmall", 12)
+    local caption = G.Label(btn, "GameFontHighlightSmall", 11)
     caption:SetPoint("BOTTOM", 0,7)
     caption:SetText(G.L(def.short or def.label))
     btn.caption = caption
@@ -112,7 +113,7 @@ function G.SetActiveTab(tabKey)
     if not tabButtons[tabKey] then return end
     local switched = activeTabKey ~= tabKey
     activeTabKey = tabKey
-    G.SetPageHeader(tabButtons[tabKey].label, tabKey == "settings" or tabKey == "alerts")
+    G.SetPageHeader(tabButtons[tabKey].label, tabKey == "settings")
     for key, frame in pairs(contentFrames) do
         frame:SetShown(key == tabKey)
     end

@@ -79,10 +79,7 @@ specDropdown:SetHeight(26)
 G.specDropdown = specDropdown
 
 -- Sortierte Klassenliste (feste Reihenfolge statt zufälliger pairs()-Reihenfolge).
-local CLASS_ORDER = {
-    "DEATHKNIGHT", "DEMONHUNTER", "DRUID", "EVOKER", "HUNTER", "MAGE", "MONK",
-    "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR",
-}
+local CLASS_ORDER = G.FClassOrder
 
 local function RefreshSelectorDropdowns()
     G.SetDropdownText(classDropdown, G.L(G.GetClassIconMarkup(selectedClassToken, 16) .. G.GetClassDisplayName(selectedClassToken)))
@@ -95,8 +92,7 @@ local function RefreshSelectorDropdowns()
                 G.GetClassIconMarkup(classToken, 16) .. G.GetClassDisplayName(classToken),
                 function() return selectedClassToken == classToken end,
                 function()
-                    -- Klassenwechsel: erste Spec dieser Klasse vorauswählen.
-                    local firstSpec = G.SPEC_KEYS[classToken] and G.SPEC_KEYS[classToken][1]
+                    local firstSpec = classToken == ownClassToken and G.GetOwnSpecKey() or G.SPEC_KEYS[classToken][1]
                     G.SetSelection(classToken, firstSpec)
                 end
             )
@@ -110,7 +106,11 @@ local function RefreshSelectorDropdowns()
             rootDescription:CreateRadio(
                 G.GetSpecIconMarkup(icon, 16) .. (name or specKey),
                 function() return selectedSpecKey == specKey end,
-                function() G.SetSelection(selectedClassToken, specKey) end
+                function()
+                    G.FSaveRole(selectedClassToken, specKey)
+                    ownSpecKey = G.GetOwnSpecKey()
+                    G.SetSelection(selectedClassToken, specKey)
+                end
             )
         end
     end)
@@ -122,20 +122,17 @@ G.RegisterOnDatabaseReady(function()
     RefreshSelectorDropdowns()
 end)
 
--- GetSpecialization() liefert beim frühen ADDON_LOADED oft noch falsche/leere
--- Werte, weil die Spec-Daten dann noch nicht vom Server synchronisiert sind.
--- Deshalb hier nochmal bei zuverlässigeren Zeitpunkten neu auflösen -- aber
--- nur, solange der Spieler noch nicht manuell eine andere Klasse/Spec zum
--- Durchstöbern gewählt hat.
-local specWatcher = CreateFrame("Frame")
-specWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
-specWatcher:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
-specWatcher:SetScript("OnEvent", function(_, event, unit)
-    if event == "PLAYER_SPECIALIZATION_CHANGED" and unit ~= "player" then return end
-    if not G.db then return end -- SavedVariables evtl. noch nicht geladen
-    if G.IsOwnSpecSelected() or selectedClassToken == nil then
-        ResetToOwnSpec()
-        RefreshSelectorDropdowns()
-        FireSelectionChanged(selectedClassToken, selectedSpecKey)
+local watcher = CreateFrame("Frame")
+watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+for _,name in ipairs({"PLAYER_TALENT_UPDATE","ACTIVE_TALENT_GROUP_CHANGED"}) do
+    if not C_EventUtils or not C_EventUtils.IsEventValid or C_EventUtils.IsEventValid(name) then
+        pcall(watcher.RegisterEvent,watcher,name)
+    end
+end
+watcher:SetScript("OnEvent", function(_, event)
+    if not G.db then return end
+    G.AttachToggle(CharacterFrame)
+    if event == "PLAYER_ENTERING_WORLD" or ownSpecKey ~= G.GetOwnSpecKey() then
+        G.ResetSelectionToOwnSpec()
     end
 end)

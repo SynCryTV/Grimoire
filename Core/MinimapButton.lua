@@ -13,7 +13,7 @@ button:RegisterForDrag("LeftButton")
 button:SetClampedToScreen(true)
 
 local icon = button:CreateTexture(nil, "ARTWORK")
-icon:SetTexture("Interface\\AddOns\\Grimoire\\icon")
+icon:SetTexture("Interface\\AddOns\\GrimoireForever\\icon")
 icon:SetSize(22, 22)
 icon:SetPoint("CENTER", 0, 0)
 
@@ -90,7 +90,7 @@ end)
 
 button:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:SetText("Grimoire")
+    GameTooltip:SetText("Grimoire Forever")
     GameTooltip:AddLine(G.L("Klicken zum Öffnen/Schließen"), 1, 1, 1)
     GameTooltip:AddLine(G.L("Linke Maustaste gedrückt halten zum Verschieben"), 0.7, 0.7, 0.7)
     GameTooltip:Show()

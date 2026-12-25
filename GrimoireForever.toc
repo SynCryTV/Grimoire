@@ -1,0 +1,31 @@
+## Interface: 16001
+## Title: Grimoire Forever
+## Notes: Forever PvE guide, gear lists, dungeon sets, raid tokens and preparation.
+## Notes-deDE: PvE-Ratgeber für Forever mit Ausrüstung, Dungeonsets, Raidmarken und Vorbereitung.
+## Author: Ravyniel
+## Version: 1.0.0-beta.1
+## SavedVariables: GrimoireForeverDB
+## SavedVariablesPerCharacter: GrimoireForeverCharDB
+## IconTexture: Interface\AddOns\GrimoireForever\icon
+## X-Curse-Project-ID: 1702360
+
+Core\Init.lua
+Core\Locale.lua
+Core\Animations.lua
+Core\UI\Theme.lua
+Forever\Data\Gear.lua
+Forever\Data\Guide.lua
+Forever\Data\Sets.lua
+Forever\Profiles.lua
+Core\Frame.lua
+Core\MinimapButton.lua
+Core\Tabs.lua
+Core\Selector.lua
+Core\Slash.lua
+Forever\Auction.lua
+Forever\Book.lua
+Forever\Guide.lua
+Forever\Equipment.lua
+Forever\Sets.lua
+Forever\Raids.lua
+Content\Settings.lua

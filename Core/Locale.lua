@@ -4,6 +4,11 @@ local ADDON_NAME, G = ...
 -- the lookup key so deDE remains the zero-maintenance default, while enUS
 -- clients receive a complete UI translation without a user-facing switch.
 local EN = {
+    ["Vorbereitung"]="Preparation", ["Vorrat"]="Prep", ["Raids & Dungeons"]="Raids & Dungeons",
+    ["Beutewarnung"]="Loot alerts", ["Meldet eigene BiS-Beute und passende T1-Marken im Chat."]="Announce personal BiS drops and matching T1 tokens in chat.",
+    ["BiS und Alternativen"]="BiS and alternatives", ["Werte, Sets und Vorbereitung"]="Stats, sets and preparation",
+    ["Gegenstände und Quests"]="Items and quests", ["Zeigt die mitgeführte Menge ohne Bankbestand."]="Show the quantity in your bags, excluding the bank.",
+
     ["Datenquelle"] = "Data source",
     ["Bereich"] = "Category",
     ["Name oder ID"] = "Name or ID",
@@ -246,10 +251,10 @@ local EN = {
     ["Auktionshaus ist nicht geöffnet."] = "The Auction House is not open.",
     ["Name wurde eingesetzt – Suche bitte einmal manuell bestätigen."] = "The name was inserted — please confirm the search manually once.",
     ["Favoriten konnten nicht vollständig gesetzt werden."] = "Favorites could not be set completely.",
-    ["|cffa335eeGrimoire|r Befehle:"] = "|cffa335eeGrimoire|r commands:",
+    ["|cffa335eeGrimoire Forever|r Befehle:"] = "|cffa335eeGrimoire Forever|r commands:",
     ["  /grim — Panel öffnen/schließen"] = "  /grim — open/close panel",
     ["  /grim help — diese Liste anzeigen"] = "  /grim help — show this list",
-    ["|cffa335eeGrimoire|r geladen — tippe /grim zum Öffnen"] = "|cffa335eeGrimoire|r loaded — type /grim to open",
+    ["|cffa335eeGrimoire Forever|r geladen — tippe /grim zum Öffnen"] = "|cffa335eeGrimoire Forever|r loaded — type /grim to open",
     ["S+-Tier (Markiert)"] = "S+ tier (marked)",
     ["Persönlich markiert"] = "Personally marked",
     ["%d bereits favorisiert"] = "%d already favorited",

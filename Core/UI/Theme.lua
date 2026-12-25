@@ -25,7 +25,7 @@ function G.GetActiveTheme()
     return current == palettes.horde and "horde" or current == palettes.alliance and "alliance" or "neutral"
 end
 
-local artRoot = "Interface\\AddOns\\Grimoire\\Core\\UI\\"
+local artRoot = "Interface\\AddOns\\GrimoireForever\\Core\\UI\\"
 -- Use our fonts only for Grimoire. Keep Blizzard's fallback fonts for CJK and Cyrillic.
 local locale = GetLocale()
 local useBookFonts = locale ~= "koKR" and locale ~= "zhCN" and locale ~= "zhTW" and locale ~= "ruRU"
@@ -307,9 +307,9 @@ function G.CreateBanner(frame, label)
             G.SoftAlpha(art, 1, .27)
         end
     end)
-    local title = G.Label(frame, "GameFontNormalLarge", 28, true)
+    local title = G.Label(frame, "GameFontNormalLarge", 25, true)
     title:SetPoint("LEFT", art, "LEFT", 64, 10)
-    title:SetText("Grimoire")
+    title:SetText("Grimoire Forever")
     G.Tint(title, "accent")
     local chapter = G.Label(frame, "GameFontHighlight", 14)
     chapter:SetPoint("LEFT", art, "LEFT", 65, -14)

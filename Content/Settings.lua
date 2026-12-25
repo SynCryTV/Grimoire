@@ -158,7 +158,7 @@ local function PercentSlider(name, caption, y, low, high, default, apply, live)
         tick:SetColorTexture(1, 1, 1)
         G.Tint(tick, "accent", percent == default and 1 or .6)
     end
-    slider:SetThumbTexture("Interface\\AddOns\\Grimoire\\Core\\UI\\Binding")
+    slider:SetThumbTexture("Interface\\AddOns\\GrimoireForever\\Core\\UI\\Binding")
     local thumb = slider:GetThumbTexture()
     thumb:SetTexCoord(.006, .079, .006, .079)
     thumb:SetSize(20, 20)
@@ -210,31 +210,17 @@ local options = {
         name = "GrimoireBagCountsSetting", key = "showBagCounts",
         icon = "Interface\\Icons\\INV_Misc_Bag_10",
         title = "Taschenbestand anzeigen",
-        help = "Zeigt die Menge je Gegenstandsrang im Buch und im Auktionshaus.",
+        help = "Zeigt die mitgeführte Menge ohne Bankbestand.",
         apply = G.UI.RefreshBagCounts,
     },
     {
-        name = "GrimoireDungeonTeleportSetting", key = "dungeonTeleportsEnabled",
-        icon = "Interface\\Icons\\Spell_Arcane_PortalDalaran",
-        title = "Dungeon-Teleports",
-        help = "Nutze erlernte Teleports in der Mythisch+-Übersicht und im Gruppensucher-Hinweis.",
-        apply = function()
-            G.RefreshDungeonTeleportButtons()
-            G.RefreshGroupFinderTeleport()
-        end,
-    },
-    {
-        name = "GrimoireGroupFinderReminderSetting", key = "groupFinderReminderEnabled",
-        icon = "Interface\\Icons\\INV_Misc_GroupLooking",
-        title = "Gruppensucher-Hinweis",
-        help = "Zeigt beim Gruppenbeitritt die Aktivität und den Schwierigkeitsgrad an.",
-        apply = function(enabled)
-            if not enabled then G.HideGroupFinderReminder() end
-        end,
+        name = "GrimoireForeverLootSetting", key = "showDropAlerts",
+        icon = "Interface\\Icons\\INV_Misc_Bag_08",
+        title = "Beutewarnung", help = "Meldet eigene BiS-Beute und passende T1-Marken im Chat.",
     },
     {
         name = "GrimoireHighlightButtonsSetting", key = "highlightToggleButtons",
-        icon = "Interface\\AddOns\\Grimoire\\icon",
+        icon = "Interface\\AddOns\\GrimoireForever\\icon",
         title = "Grimoire-Icons hervorheben",
         help = "Lässt die Symbole im Charakterfenster und im Auktionshaus aufleuchten.",
         apply = G.RefreshToggleButtonHighlights,
@@ -282,7 +268,7 @@ for _, option in ipairs(options) do
         local enabled = check:GetChecked() == true
         icon:SetDesaturated(not enabled)
         G.db[option.key] = enabled
-        option.apply(enabled)
+        if option.apply then option.apply(enabled) end
     end
     check:SetScript("OnClick", Apply)
     card:SetScript("OnClick", function()
@@ -330,15 +316,10 @@ sourcePopup:SetScript("OnHide", function() urlBox:ClearFocus() end)
 frame:SetScript("OnHide", function() sourcePopup:Hide() end)
 
 local SOURCES = {
-    { name = "Wowhead", url = "https://www.wowhead.com/", note = "BiS, Folio, Schmuckstücke, VZ, Sockel und Verbrauchsgüter" },
-    { name = "Icy Veins", url = "https://www.icy-veins.com/wow/", note = "PvE-Guides und BiS-Listen" },
-    { name = "Murlok", url = "https://murlok.io/", note = "Mythic+-BiS und M+-Werteziele" },
-    { name = "KeystoneLoot", url = "https://keystoneloot.io/", note = "BiS, Sockel, Wertepriorität und Heldentalente" },
-    { name = "parses.gg", url = "https://parses.gg/", note = "Mythische Raid-Werteziele" },
-    { name = "Warcraft Logs", url = "https://www.warcraftlogs.com/", note = "Heroische Raid-Werteziele bei fehlenden Mythic-Daten" },
-    { name = "Blizzard", url = "https://develop.battle.net/", note = "Item-Tooltips und Spielinformationen" },
+    {name="Icy Veins",url="https://www.icy-veins.com/wow-forever/",note="BiS und Alternativen"},
+    {name="Method",url="https://www.method.gg/wow-forever/class-guides",note="Werte, Sets und Vorbereitung"},
+    {name="Wowhead",url="https://www.wowhead.com/forever",note="Gegenstände und Quests"},
 }
-
 for _, source in ipairs(SOURCES) do
     local button = BookButton(sourcePopup, source.name, 112, 22)
     button:SetScript("OnClick", function()

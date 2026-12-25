@@ -1,0 +1,48 @@
+name: Grimoire Forever beta
+
+on:
+  push:
+    branches: [forever]
+    tags: ['forever-v*-beta.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grimoire-forever-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build and test the unpacked addon in Lua 5.1
+        run: |
+          set -euo pipefail
+          python3 tools/beta.py
+          unzip -q build/GrimoireForever-*.zip -d build
+          python3 -m venv "$RUNNER_TEMP/forever-tests"
+          "$RUNNER_TEMP/forever-tests/bin/python" -m pip install --only-binary=:all: lupa==2.8
+          "$RUNNER_TEMP/forever-tests/bin/python" tools/smoke.py --strict build/GrimoireForever
+
+  curseforge:
+    needs: verify
+    if: github.repository == 'SynCryTV/Grimoire' && startsWith(github.ref, 'refs/tags/forever-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Submit a Forever-only beta to CurseForge
+        env:
+          CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/beta.py --upload

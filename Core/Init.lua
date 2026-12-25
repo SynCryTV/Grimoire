@@ -26,53 +26,12 @@ local DB_DEFAULTS = {
     uiTransparency = 0,
     showBagCounts = true,
     showLoginMessage = true,
-    showStatPriorityInTooltips = true,
     highlightToggleButtons = true,
     showMinimapButton = true,
     minimapButton = { angle = 225 },
-    trinketTiersAllClasses = false,
-    personalTrinketSTier = {},
-    showPersonalTrinketSTierInTooltips = true,
-    trinketTierFilters = {
-        S = true,
-        A = true,
-        B = true,
-        C = true,
-        D = true,
-    },
-    trinketTooltipTierFilters = {
-        S = true,
-        A = true,
-        B = true,
-        C = true,
-        D = true,
-    },
-
-    -- BiS-Drop-Warnung:
-    -- Standardmäßig aktiv auf Wowhead -> Overall.
-    bisDropAlert = {
-        enabled = true,
-        sourceKey = "wowhead",
-        context = "Overall",
-        ownDrops = true,
-        otherDrops = false,
-        sound = "pvpqueue",
-    },
-
-    -- Zuletzt gewählte Datenquellen/Kontexte pro Ansicht.
-    bisGearView = { sourceKey = "wowhead", context = "Overall" },
-    enhancementsView = { sourceKey = "wowhead", context = "Overall" },
-    auctionHouseView = { sourceKey = "wowhead", context = "Overall" },
-
-    sectionVisibility = {
-        statTargets = true,
-        statPriority = true,
-        omniumFolio = true,
-        enchants = true,
-        gems = true,
-        consumables = true,
-    },
+    showDropAlerts = true,
 }
+G.UI = {}
 
 local function ApplyDefaults(target, defaults)
     for key, value in pairs(defaults) do
@@ -100,12 +59,12 @@ loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent", function(self, event, loadedAddon)
     if loadedAddon ~= ADDON_NAME then return end
 
-    GrimoireDB = GrimoireDB or {}
-    ApplyDefaults(GrimoireDB, DB_DEFAULTS)
-    G.db = GrimoireDB
+    GrimoireForeverDB = GrimoireForeverDB or {}
+    ApplyDefaults(GrimoireForeverDB, DB_DEFAULTS)
+    G.db = GrimoireForeverDB
 
-    GrimoireCharDB = GrimoireCharDB or {}
-    G.charDB = GrimoireCharDB
+    GrimoireForeverCharDB = GrimoireForeverCharDB or {}
+    G.charDB = GrimoireForeverCharDB
 
     for _, callback in ipairs(G._onDatabaseReadyCallbacks) do
         callback()

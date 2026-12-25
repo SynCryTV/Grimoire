@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -27,9 +27,6 @@ jobs:
         run: |
           python -m pip install --only-binary=:all: requests==2.34.2 beautifulsoup4==4.15.0 lupa==2.8
           python -m unittest discover -s tools -p 'test_forever*.py'
-      - name: Verify all live sources before publication
-        if: startsWith(github.ref, 'refs/tags/forever-v')
-        run: python tools/refresh.py --check
       - name: Build and test the unpacked addon in Lua 5.1
         run: |
           set -euo pipefail
@@ -41,7 +38,7 @@ jobs:
   curseforge:
     needs: verify
     if: github.repository == 'SynCryTV/Grimoire' && startsWith(github.ref, 'refs/tags/forever-v')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
@@ -50,6 +47,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
       - name: Publish the verified Forever package
         env:
           CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}

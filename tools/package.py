@@ -1,5 +1,6 @@
 """Package the Forever client only. Upload requires a matching Forever tag."""
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import os
 from pathlib import Path
@@ -104,11 +105,24 @@ def mirror_github(api, tag, target, meta):
         data = downloaded.read_bytes()
         if asset["digest"] != "sha256:" + hashlib.sha256(data).hexdigest():
             raise ValueError("GitHub release digest mismatch")
-        with zipfile.ZipFile(downloaded) as remote, zipfile.ZipFile(target) as local:
-            if remote.namelist() != local.namelist() or any(
-                    remote.read(f) != local.read(f) for f in local.namelist()):
-                raise ValueError("GitHub ZIP contents differ from the tested Forever build")
-        target.write_bytes(data)
+        if data != target.read_bytes():
+            raise ValueError("GitHub ZIP differs from the verified Forever archive")
+
+
+def verify_import(github, tag, sha, target):
+    """Match the exact artifact from the scraper's live-source and unpacked UI checks."""
+    ref = github(f"git/ref/tags/{tag}")["object"]
+    if ref["type"] != "tag":
+        raise ValueError("Missing annotated Forever import tag")
+    record = github("git/tags/" + ref["sha"])
+    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    if (record["tag"] != tag or record["object"]["type"] != "commit" or record["object"]["sha"] != sha
+            or record["message"].strip() != "Grimoire Forever verified SHA256 " + digest):
+        raise ValueError("Package does not match the live-checked Forever import")
+    when = datetime.fromisoformat(record["tagger"]["date"].replace("Z", "+00:00"))
+    if not -60 <= (datetime.now(timezone.utc) - when).total_seconds() < 86400:
+        raise ValueError("Run a fresh Forever source check before publishing")
+    print(f"Verified the daily import SHA256 {digest}", flush=True)
 
 
 def publish(version, target):
@@ -132,6 +146,7 @@ def publish(version, target):
     if github("commits/forever")["sha"] != sha:
         raise ValueError("This tag is no longer the Forever branch tip")
     if meta["releaseType"] == "release":
+        verify_import(github, tag, sha, target)
         mirror_github(api, tag, target, meta)
     print(f"WoW Forever {GAME} only, type {FOREVER}, versions {meta['gameVersions']}, {meta['releaseType']}", flush=True)
     file_id = api["upload"](target, meta)

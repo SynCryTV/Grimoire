@@ -1,4 +1,6 @@
 """Offline release checks. No network, repository writes or publishing credentials."""
+from datetime import datetime, timedelta, timezone
+import hashlib
 import os
 from pathlib import Path
 import tempfile
@@ -107,6 +109,26 @@ class ReleaseTests(unittest.TestCase):
             with patch.dict(os.environ, GITHUB_REF=ref, GITHUB_REPOSITORY="SynCryTV/Grimoire",
                             GITHUB_EVENT_NAME="push"), self.assertRaises(ValueError):
                 package.publish("1.0.0", None)
+
+    def test_verified_package_is_bound_to_commit_and_fresh_import(self):
+        target = Path(__file__)
+        now = datetime.now(timezone.utc)
+        record = {"tag": "forever-v1.0.0", "object": {"type": "commit", "sha": "abc"},
+                  "tagger": {"date": now.isoformat()},
+                  "message": "Grimoire Forever verified SHA256 " + hashlib.sha256(target.read_bytes()).hexdigest()}
+
+        def github(endpoint):
+            if endpoint.startswith("git/ref/"):
+                return {"object": {"type": "tag", "sha": "def"}}
+            return record
+
+        package.verify_import(github, record["tag"], "abc", target)
+        for sha, path in (("bad", target), ("abc", Path(package.__file__))):
+            with self.assertRaises(ValueError):
+                package.verify_import(github, record["tag"], sha, path)
+        record["tagger"]["date"] = (now - timedelta(days=2)).isoformat()
+        with self.assertRaises(ValueError):
+            package.verify_import(github, record["tag"], "abc", target)
 
     def test_incomplete_tables_are_rejected(self):
         for check in (validate.check_gear, validate.check_guides, validate.check_sets):

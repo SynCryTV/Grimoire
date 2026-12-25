@@ -1,9 +1,9 @@
 ## Interface: 120107
 ## Title: Grimoire
-## Notes: PvE gear, stat priorities and targets, Omnium Folio, enchants, gems and consumables for every specialization.
-## Notes-deDE: PvE-Ausrüstung, Werteprioritäten, Werteziele, Omnium Folio, Verzauberungen, Edelsteine und Verbrauchsgüter für jede Spezialisierung.
+## Notes: PvE gear, stats, Omnium Folio, enchants, gems and consumables for every specialization. Optional Bloodlust and Power Infusion alerts.
+## Notes-deDE: PvE-Ausrüstung, Werte, Omnium Folio, Verzauberungen, Edelsteine und Verbrauchsgüter für jede Spezialisierung. Optionale Alarme für Kampfrausch und Seele der Macht.
 ## Author: Ravyniel
-## Version: 5.5.5
+## Version: 6.0.0
 ## SavedVariables: GrimoireDB
 ## SavedVariablesPerCharacter: GrimoireCharDB
 ## IconTexture: Interface\AddOns\Grimoire\icon
@@ -11,6 +11,7 @@
 Core\Init.lua
 Core\Locale.lua
 Core\Animations.lua
+Core\UI\Theme.lua
 Core\SpecKeys.lua
 Core\Frame.lua
 Core\MinimapButton.lua
@@ -18,6 +19,8 @@ Core\Tabs.lua
 Core\Selector.lua
 Core\Slash.lua
 Core\UI\CollapsibleSection.lua
+Core\Alerts.lua
+Core\UI\AlertDisplay.lua
 
 Data\Generated.lua
 Data\DeathKnight\gear-wowhead.lua
@@ -128,12 +131,13 @@ Data\Warrior\omnium-folio.lua
 Content\Guide.lua
 Content\StatTargets.lua
 Content\StatPriority.lua
-Content\TooltipStats.lua 
+Content\TooltipStats.lua
 Content\OmniumFolio.lua
 Content\BisGear.lua
 Content\Trinkets.lua
 Content\Enhancements.lua
 Content\AuctionHouseEnhancements.lua
 Content\Settings.lua
+Content\Alerts.lua
 Content/DungeonTeleports.lua
 Content\GroupFinderReminder.lua

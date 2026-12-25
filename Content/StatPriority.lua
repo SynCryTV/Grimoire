@@ -12,10 +12,10 @@ local heroDropdown = CreateFrame(
     body,
     "WowStyle1DropdownTemplate"
 )
+G.Dropdown(heroDropdown)
 heroDropdown:SetPoint("TOPLEFT", 0, 0)
--- Beide Dropdowns brauchen sichtbaren Abstand, auch bei der schmalen
--- Standardbreite des Guide-Panels.
-heroDropdown:SetSize(168, DD_HEIGHT)
+heroDropdown:SetPoint("TOPRIGHT", 0, 0)
+heroDropdown:SetHeight(DD_HEIGHT)
 heroDropdown:Hide()
 
 local contextDropdown = CreateFrame(
@@ -24,28 +24,32 @@ local contextDropdown = CreateFrame(
     body,
     "WowStyle1DropdownTemplate"
 )
-contextDropdown:SetPoint("LEFT", heroDropdown, "RIGHT", 8, 0)
-contextDropdown:SetSize(132, DD_HEIGHT)
+G.Dropdown(contextDropdown)
+contextDropdown:SetHeight(DD_HEIGHT)
 contextDropdown:Hide()
 
--- Eine kompakte Prioritätszeile statt nummerierter Einzelzeilen:
--- Tempo > Krit > Meisterschaft = Vielseitigkeit
-local priorityText = body:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+-- Die einfache Rangfolge erhält dieselben Rangnummern wie die Tooltips.
+-- Bei Gleichstand, Gewichtung oder Grenzwerten bleibt die Formel sichtbar.
+local ranks = CreateFrame("Frame", nil, body, "BackdropTemplate")
+G.Skin(ranks, "card")
+ranks:Hide()
+local rankRows = {}
+local priorityText = G.Label(body, "GameFontHighlight")
 priorityText:SetJustifyH("LEFT")
 priorityText:SetJustifyV("TOP")
 priorityText:SetWordWrap(true)
 priorityText:Hide()
 
-local diffText = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+local diffText = G.Label(body, "GameFontHighlightSmall")
 diffText:SetJustifyH("LEFT")
 diffText:SetJustifyV("TOP")
 diffText:SetWordWrap(true)
-diffText:SetTextColor(0.95, 0.78, 0.35)
+G.Tint(diffText, "muted")
 diffText:Hide()
 
-local fallbackText = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+local fallbackText = G.Label(body, "GameFontHighlightSmall")
 fallbackText:SetJustifyH("LEFT")
-fallbackText:SetTextColor(0.5, 0.5, 0.5)
+G.Tint(fallbackText, "muted")
 fallbackText:Hide()
 
 local selectedHero      -- interner EN-Wowhead-Key aus guide.lua
@@ -124,17 +128,20 @@ end
 -- ============================================================
 
 local STAT_TRANSLATIONS = {
-    ["intellect"] = "Intelligenz",
-    ["agility"] = "Beweglichkeit",
-    ["strength"] = "Stärke",
-    ["haste"] = "Tempo",
-    ["critical strike"] = "Kritischer Trefferwert",
-    ["crit"] = "Kritischer Trefferwert",
-    ["mastery"] = "Meisterschaft",
-    ["versatility"] = "Vielseitigkeit",
+    ["intellect"] = G.L("Intelligenz"),
+    ["agility"] = G.L("Beweglichkeit"),
+    ["strength"] = G.L("Stärke"),
+    ["haste"] = G.L("Tempo"),
+    ["critical strike"] = G.L("Kritischer Trefferwert"),
+    ["crit"] = G.L("Kritischer Trefferwert"),
+    ["mastery"] = G.L("Meisterschaft"),
+    ["versatility"] = G.L("Vielseitigkeit"),
 }
 
 local CONTEXT_TRANSLATIONS = {
+    ["Overall"] = "Gesamt",
+    ["Mythic+"] = "Mythisch+",
+    ["Dungeons/Mythic+"] = "Dungeons/Mythisch+",
     ["General"] = "Allgemein",
     ["Dungeons"] = "Dungeons",
     ["Dungeon"] = "Dungeon",
@@ -146,9 +153,6 @@ local CONTEXT_TRANSLATIONS = {
 
 local function LocalizeStat(raw)
     if not raw or raw == "" then return "" end
-    if G.GetLanguage() == "enUS" then
-        return G.L(raw)
-    end
 
     -- Breakpoints wie "(bis 800)" / "(ab 800)" erhalten.
     local base, suffix = raw:match("^%s*(.-)%s*(%b())%s*$")
@@ -186,14 +190,72 @@ local function LocalizeContext(context)
     return CONTEXT_TRANSLATIONS[context] or context
 end
 
-local function ColorHex(color)
-    color = color or { 1, 1, 1 }
+-- Dieselbe Rundung auch für die direkt im Gegenstandstooltip notierten Ränge.
+function G.StatRankColorHex(rank)
+    local color = RANK_COLORS[rank] or RANK_COLORS[5] or { 1, 1, 1 }
     return string.format(
         "%02x%02x%02x",
         math.floor((color[1] or 1) * 255 + 0.5),
         math.floor((color[2] or 1) * 255 + 0.5),
         math.floor((color[3] or 1) * 255 + 0.5)
     )
+end
+
+local function CreateRank(index)
+    local cell = CreateFrame("Frame", nil, ranks)
+    if index == 1 then
+        local lead = cell:CreateTexture(nil, "BACKGROUND")
+        lead:SetAllPoints()
+        lead:SetColorTexture(1, 1, 1)
+        G.Tint(lead, "accent", .09)
+    end
+    local number = G.Label(cell, "GameFontNormal")
+    number:SetPoint("LEFT", 6, 0)
+    number:SetText("|cff" .. G.StatRankColorHex(index) .. "#" .. index .. "|r")
+    local stat = G.Label(cell, "GameFontHighlight")
+    stat:SetPoint("LEFT", 30, 0)
+    stat:SetPoint("RIGHT", -3, 0)
+    stat:SetJustifyH("LEFT")
+    stat:SetWordWrap(true)
+    G.Tint(stat, index == 1 and "accent" or "text")
+    cell.stat = stat
+    rankRows[index] = cell
+    return cell
+end
+
+local function RenderRanks(entry, offset)
+    local groups = entry.stats or {}
+    if #groups < 2 or #groups > 5 then return end
+    for i, group in ipairs(groups) do
+        local operator = entry.operators and entry.operators[i - 1]
+        if #group ~= 1 or (operator and operator ~= ">") then return end
+    end
+    -- Unpaarige Listen beginnen mit einer eigenen Zeile für den Hauptwert.
+    -- Jede Zeile wächst bei langen Namen auf die Höhe der längeren Spalte.
+    ranks:ClearAllPoints()
+    ranks:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -offset)
+    ranks:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, -offset)
+    ranks:Show()
+    local i, height = 1, 4
+    while i <= #groups do
+        local columns = i == 1 and #groups % 2 == 1 and 1 or 2
+        local rowHeight = 19
+        for column = 1, columns do
+            local cell = rankRows[i] or CreateRank(i)
+            cell:ClearAllPoints()
+            cell:SetPoint("TOPLEFT", ranks, column == 1 and "TOPLEFT" or "TOP", 2, -height)
+            cell:SetPoint("TOPRIGHT", ranks, column == columns and "TOPRIGHT" or "TOP", -2, -height)
+            cell.stat:SetText(LocalizeStat(groups[i][1]))
+            cell:Show()
+            rowHeight = math.max(rowHeight, cell.stat:GetStringHeight() + 4)
+            i = i + 1
+        end
+        for j = i - columns, i - 1 do rankRows[j]:SetHeight(rowHeight) end
+        height = height + rowHeight
+    end
+    for j = i, #rankRows do rankRows[j]:Hide() end
+    ranks:SetHeight(height + 4)
+    return height + 4
 end
 
 local OPERATOR_DISPLAY = {
@@ -207,10 +269,7 @@ local function FormatStatGroups(groups, operators, colored)
 
     for groupIndex, group in ipairs(groups or {}) do
         local equalParts = {}
-        local color = RANK_COLORS[groupIndex]
-            or RANK_COLORS[5]
-            or { 1, 1, 1 }
-        local hex = ColorHex(color)
+        local hex = G.StatRankColorHex(groupIndex)
 
         for _, rawStat in ipairs(group) do
             local stat = LocalizeStat(rawStat)
@@ -278,15 +337,6 @@ local function GetScrapedHeroIcon(priorities, heroKey)
         end
     end
     return nil
-end
-
-local function IsHeroRecommended(priorities, heroKey)
-    for _, entry in ipairs(priorities or {}) do
-        if entry.heroTalent == heroKey and entry.recommendedHero then
-            return true
-        end
-    end
-    return false
 end
 
 local function GetOwnSelectedSpecMatches(classToken, specKey)
@@ -381,7 +431,7 @@ local function HeroDisplayText(data, recommended)
     end
 
     if recommended then
-        text = text .. " |cff6cff00(Empfohlen)|r"
+        text = text .. " |cffffd100(" .. G.L("Empfohlen") .. ")|r"
     end
     return text
 end
@@ -442,6 +492,40 @@ local function FindEntry(priorities, hero, context)
     return fallback
 end
 
+-- Vergleiche die Quelldaten, nicht den übersetzten und eingefärbten Text.
+local function SameList(a, b)
+    if a == b then return true end
+    if type(a) ~= "table" or type(b) ~= "table" or #a ~= #b then return false end
+    for i, value in ipairs(a) do
+        if not SameList(value, b[i]) then return false end
+    end
+    return true
+end
+
+local function SamePriority(a, b)
+    return a and b and SameList(a.stats, b.stats) and SameList(a.operators, b.operators)
+end
+
+local function SameContexts(priorities, heroes, contexts)
+    if #contexts < 2 then return false end
+    -- Die Auswahl nur entfernen, wenn auch beim Wechsel des Heldentalents
+    -- keine Empfehlung oder Änderungshistorie vom Bereich abhängt.
+    for i = 1, math.max(1, #heroes) do
+        local first = FindEntry(priorities, heroes[i], contexts[1])
+        for j = 2, #contexts do
+            local other = FindEntry(priorities, heroes[i], contexts[j])
+            if not SamePriority(first, other)
+                or first.recommendedHero ~= other.recommendedHero
+                or first.changedDate ~= other.changedDate
+                or not SameList(first.previousStats, other.previousStats)
+                or not SameList(first.previousOperators, other.previousOperators) then
+                return false
+            end
+        end
+    end
+    return true
+end
+
 -- Item-Tooltips beziehen sich immer auf die gespielte Spec, auch wenn
 -- gerade die Empfehlungen einer anderen Klasse durchgesehen werden.
 function G.GetSelectedStatPriority(classToken, specKey, priorities)
@@ -470,7 +554,7 @@ local function ShowFallback(text)
     fallbackText:ClearAllPoints()
     fallbackText:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)
     fallbackText:SetPoint("RIGHT", body, "RIGHT", 0, 0)
-    fallbackText:SetText(G.L(text))
+    fallbackText:SetText(text)
     fallbackText:Show()
 
     body:SetHeight((fallbackText:GetStringHeight() or 14) + 6)
@@ -479,6 +563,7 @@ end
 local function Refresh()
     fallbackText:Hide()
     priorityText:Hide()
+    ranks:Hide()
     diffText:Hide()
     heroDropdown:Hide()
     contextDropdown:Hide()
@@ -541,31 +626,6 @@ local function Refresh()
         if not found then
             selectedHero = heroOptions[1]
         end
-
-        local selectedData = FindHeroDataByKey(heroData, selectedHero)
-        heroDropdown:SetText(G.L(HeroDisplayText(
-            selectedData,
-            IsHeroRecommended(priorities, selectedHero)
-        )))
-
-        heroDropdown:SetupMenu(function(_, rootDescription)
-            for _, data in ipairs(heroData) do
-                rootDescription:CreateRadio(
-                    G.L(HeroDisplayText(data, IsHeroRecommended(priorities, data.key))),
-                    function()
-                        return selectedHero == data.key
-                    end,
-                    function()
-                        selectedHero = data.key
-                        heroManuallySelected = true
-                        selectedContext = nil
-                        Refresh()
-                    end
-                )
-            end
-        end)
-
-        heroDropdown:Show()
     else
         selectedHero = nil
     end
@@ -588,15 +648,41 @@ local function Refresh()
         selectedContext = contextOptions[1]
     end
 
-    if #heroOptions > 0 or #contextOptions > 1 then
+    local entry = FindEntry(priorities, selectedHero, selectedContext)
+    if not entry then
+        ShowFallback(G.L("Keine Wertepriorität für diese Auswahl verfügbar."))
+        G.LayoutGuideTab()
+        return
+    end
+
+    if #heroOptions > 0 then
+        local selectedData = FindHeroDataByKey(heroData, selectedHero)
+        G.SetDropdownText(heroDropdown, HeroDisplayText(selectedData, entry.recommendedHero))
+        heroDropdown:SetupMenu(function(_, rootDescription)
+            for _, data in ipairs(heroData) do
+                local candidate = FindEntry(priorities, data.key, selectedContext)
+                rootDescription:CreateRadio(
+                    HeroDisplayText(data, candidate and candidate.recommendedHero),
+                    function() return selectedHero == data.key end,
+                    function()
+                        selectedHero = data.key
+                        heroManuallySelected = true
+                        Refresh()
+                    end
+                )
+            end
+        end)
+        heroDropdown:Show()
         yOffset = DD_HEIGHT + DD_GAP
     end
 
-    if #contextOptions > 1 then
-        -- Der Kontext darf nie über die rechte Kante der Guide-Ansicht ragen.
+    local sameContexts = SameContexts(priorities, heroOptions, contextOptions)
+    if #contextOptions > 1 and not sameContexts then
+        -- Lange Heldentalente samt Empfehlung behalten die volle Breite.
         contextDropdown:ClearAllPoints()
-        contextDropdown:SetPoint("TOPRIGHT", body, "TOPRIGHT", -2, 0)
-        contextDropdown:SetText(G.L(LocalizeContext(selectedContext)))
+        contextDropdown:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -yOffset)
+        contextDropdown:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, -yOffset)
+        G.SetDropdownText(contextDropdown, LocalizeContext(selectedContext))
         contextDropdown:SetupMenu(function(_, rootDescription)
             for _, c in ipairs(contextOptions) do
                 rootDescription:CreateRadio(
@@ -612,61 +698,46 @@ local function Refresh()
             end
         end)
         contextDropdown:Show()
+        yOffset = yOffset + DD_HEIGHT + DD_GAP
     end
 
-    local entry = FindEntry(priorities, selectedHero, selectedContext)
-    if not entry then
-        ShowFallback(G.L("Keine Wertepriorität für diese Auswahl verfügbar."))
-        G.LayoutGuideTab()
-        return
+    local priorityHeight = RenderRanks(entry, yOffset)
+    if not priorityHeight then
+        priorityText:ClearAllPoints()
+        priorityText:SetPoint("TOPLEFT", body, "TOPLEFT", 6, -yOffset)
+        priorityText:SetPoint("RIGHT", body, "RIGHT", -6, 0)
+        priorityText:SetText(FormatStatGroups(entry.stats, entry.operators, true))
+        priorityText:Show()
+        priorityHeight = math.max(20, priorityText:GetStringHeight() or 20)
     end
-
-    priorityText:ClearAllPoints()
-    priorityText:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -yOffset)
-    priorityText:SetPoint("RIGHT", body, "RIGHT", 0, 0)
-    priorityText:SetText(G.L(FormatStatGroups(entry.stats, entry.operators, true)))
-    priorityText:Show()
-
-    local priorityHeight = math.max(20, priorityText:GetStringHeight() or 20)
     local totalHeight = yOffset + priorityHeight
 
-    -- Die KeystoneLoot-Seite veröffentlicht häufig nur eine gemeinsame
-    -- Priorität. Der Hero-Wähler bleibt zur Orientierung verfügbar.
-    if keystoneSpecData and #heroOptions == 2 and priorities == keystoneSpecData.priorities then
-        local other = FindEntry(priorities, selectedHero == heroOptions[1] and heroOptions[2] or heroOptions[1], selectedContext)
-        if other and FormatStatGroups(entry.stats, entry.operators, false) == FormatStatGroups(other.stats, other.operators, false) then
-            diffText:ClearAllPoints()
-            diffText:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -(totalHeight + 3))
-            diffText:SetPoint("RIGHT", body, "RIGHT", 0, 0)
-            diffText:SetText(G.L("Gleiche Wertepriorität für beide Heldentalente."))
-            diffText:Show()
-            totalHeight = totalHeight + (diffText:GetStringHeight() or 14) + 5
-        end
-    elseif entry.previousStats and entry.changedDate then
+    local notes = {}
+    local otherHero = selectedHero == heroOptions[1] and heroOptions[2] or heroOptions[1]
+    local sameHeroes = #heroOptions == 2 and SamePriority(entry, FindEntry(priorities, otherHero, selectedContext))
+    if sameHeroes and sameContexts then
+        notes[1] = G.L("Gleiche Wertepriorität für beide Heldentalente in allen Bereichen.")
+    elseif sameHeroes then
+        notes[1] = G.L("Gleiche Wertepriorität für beide Heldentalente.")
+    elseif sameContexts then
+        notes[1] = G.L("Gleiche Wertepriorität in allen Bereichen.")
+    end
+    if entry.previousStats and entry.changedDate then
         local days = DaysSince(entry.changedDate)
         if days and days >= 0 then
-            local dayText = days == 0 and "heute" or ("vor " .. days .. " Tagen")
-
-            diffText:ClearAllPoints()
-            diffText:SetPoint(
-                "TOPLEFT",
-                body,
-                "TOPLEFT",
-                0,
-                -(totalHeight + 7)
-            )
-            diffText:SetPoint("RIGHT", body, "RIGHT", 0, 0)
-            diffText:SetText(G.L(string.format(
-                "Wertepriorität %s geändert\nVorher: %s",
-                dayText,
-                FormatStatGroups(entry.previousStats, entry.previousOperators, false)
-            )))
-            diffText:Show()
-
-            totalHeight = totalHeight
-                + (diffText:GetStringHeight() or 14)
-                + 14
+            local dayText = days == 0 and G.L("heute") or days == 1 and G.L("gestern")
+                or string.format(G.L("vor %d Tagen"), days)
+            notes[#notes + 1] = string.format(G.L("Wertepriorität geändert (%s)\nBisher %s"),
+                dayText, FormatStatGroups(entry.previousStats, entry.previousOperators, false))
         end
+    end
+    if #notes > 0 then
+        diffText:ClearAllPoints()
+        diffText:SetPoint("TOPLEFT", body, "TOPLEFT", 6, -(totalHeight + 5))
+        diffText:SetPoint("RIGHT", body, "RIGHT", -6, 0)
+        diffText:SetText(table.concat(notes, "\n"))
+        diffText:Show()
+        totalHeight = totalHeight + (diffText:GetStringHeight() or 14) + 8
     end
 
     body:SetHeight(totalHeight)
@@ -675,10 +746,7 @@ end
 
 G.SetGuideSectionBody("statPriority", body)
 
-G.RegisterOnDatabaseReady(Refresh)
-G.RegisterOnActiveTabChanged(function(tabKey)
-    if tabKey == "guide" then Refresh() end
-end)
+G.RegisterGuideRefresh(Refresh)
 
 G.RegisterOnSelectionChanged(function()
     selectedHero = nil
@@ -708,7 +776,6 @@ talentWatcher:SetScript("OnEvent", function(_, event, unit)
 
         if GetOwnSelectedSpecMatches(classToken, specKey) then
             selectedHero = nil
-            selectedContext = nil
             heroManuallySelected = false
 
             if G.panel and G.panel:IsShown()

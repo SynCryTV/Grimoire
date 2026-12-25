@@ -42,7 +42,9 @@ end
 function G.SetSelection(classToken, specKey)
     selectedClassToken = classToken
     selectedSpecKey = specKey
+    G.ResetPageScroll()
     FireSelectionChanged(classToken, specKey)
+    G.Reveal(G.content, .5, .15)
     if G.RefreshSelectorDropdowns then
         G.RefreshSelectorDropdowns()
     end
@@ -59,18 +61,21 @@ end
 -- Sichtbare Auswahl-Leiste oben im Guide-Tab.
 local selectorBar = CreateFrame("Frame", "GrimoireSelectorBar", G.panel)
 selectorBar:SetHeight(28)
-selectorBar:SetPoint("TOPLEFT", G.panel, "TOPLEFT", 16, -16)
-selectorBar:SetPoint("RIGHT", G.panel, "RIGHT", -16, 0)
+selectorBar:SetPoint("TOPLEFT", G.panel, "TOPLEFT", G.PAGE_LEFT, 36 - G.PAGE_TOP)
+selectorBar:SetPoint("RIGHT", G.panel, "RIGHT", -G.PAGE_RIGHT, 0)
 G.selectorBar = selectorBar
 
 local classDropdown = CreateFrame("DropdownButton", "GrimoireClassDropdown", selectorBar, "WowStyle1DropdownTemplate")
+G.Dropdown(classDropdown)
 classDropdown:SetPoint("LEFT", 0, 0)
-classDropdown:SetSize(140, 24)
+classDropdown:SetSize(G.FIELD_WIDTH, 26)
 G.classDropdown = classDropdown
 
 local specDropdown = CreateFrame("DropdownButton", "GrimoireSpecDropdown", selectorBar, "WowStyle1DropdownTemplate")
-specDropdown:SetPoint("LEFT", classDropdown, "RIGHT", 8, 0)
-specDropdown:SetSize(140, 24)
+G.Dropdown(specDropdown)
+specDropdown:SetPoint("LEFT", classDropdown, "RIGHT", 10, 0)
+specDropdown:SetPoint("RIGHT", selectorBar, "RIGHT", 0, 0)
+specDropdown:SetHeight(26)
 G.specDropdown = specDropdown
 
 -- Sortierte Klassenliste (feste Reihenfolge statt zufälliger pairs()-Reihenfolge).
@@ -80,9 +85,9 @@ local CLASS_ORDER = {
 }
 
 local function RefreshSelectorDropdowns()
-    classDropdown:SetText(G.L(G.GetClassIconMarkup(selectedClassToken, 16) .. G.GetClassDisplayName(selectedClassToken)))
+    G.SetDropdownText(classDropdown, G.L(G.GetClassIconMarkup(selectedClassToken, 16) .. G.GetClassDisplayName(selectedClassToken)))
     local specName, specIcon = G.GetSpecInfo(selectedClassToken, selectedSpecKey)
-    specDropdown:SetText(G.L(G.GetSpecIconMarkup(specIcon, 16) .. (specName or "")))
+    G.SetDropdownText(specDropdown, G.L(G.GetSpecIconMarkup(specIcon, 16) .. (specName or selectedSpecKey or "Spec")))
 
     classDropdown:SetupMenu(function(_, rootDescription)
         for _, classToken in ipairs(CLASS_ORDER) do

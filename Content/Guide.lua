@@ -1,26 +1,22 @@
 local ADDON_NAME, G = ...
 local L = G.L
 
-local guideFrame = CreateFrame("Frame", "GrimoireGuideTab", G.panel)
-guideFrame:SetPoint("TOPLEFT", G.selectorBar, "BOTTOMLEFT", 0, -20)
-guideFrame:SetPoint("RIGHT", G.panel, "RIGHT", -16, 0)
--- KEIN BOTTOM-Anchor mehr: guideFrame bekommt seine Höhe explizit über
--- SetHeight() in LayoutGuideTab() aus der Summe seiner Abschnitte. Ein
--- zusätzlicher BOTTOM-Anchor an G.panel würde das wieder überschreiben
--- (WoW priorisiert zwei gegenüberliegende Anker vor SetHeight) und den
--- Inhalt wieder auf die Panel-Höhe zwingen statt umgekehrt.
+local guideFrame = CreateFrame("Frame", "GrimoireGuideTab", G.content)
+guideFrame:SetPoint("TOPLEFT", 0, 0)
+guideFrame:SetPoint("RIGHT", 0, 0)
+-- Die Scrollhöhe ergibt sich aus der Summe der geöffneten Abschnitte.
 
 local SECTION_GAP = 8
 
 local function MakePlaceholderBody(parent, text)
     local body = CreateFrame("Frame", nil, parent)
     body:SetHeight(40)
-    local fs = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local fs = G.Label(body, "GameFontHighlightSmall")
     fs:SetPoint("TOPLEFT", 4, -4)
     fs:SetPoint("RIGHT", -4, 0)
     fs:SetJustifyH("LEFT")
-    fs:SetTextColor(0.5, 0.5, 0.5)
-    fs:SetText(G.L(text))
+    G.Tint(fs, "muted")
+    fs:SetText(text)
     return body
 end
 
@@ -28,7 +24,7 @@ end
 -- etc.) ueber G.SetGuideSectionBody() befuellbar.
 G.GuideSections = {}
 
-local function LayoutGuideTab()
+local function LayoutGuideTab(folding)
     local totalHeight = 0
     for _, key in ipairs(G.GuideSectionOrder) do
         local entry = G.GuideSections[key]
@@ -39,10 +35,7 @@ local function LayoutGuideTab()
             entry.section:SetPoint("TOPLEFT", guideFrame, "TOPLEFT", 0, -totalHeight)
             entry.section:SetPoint("RIGHT", guideFrame, "RIGHT", 0, 0)
 
-            local sectionHeight = 22 -- Header-Höhe
-            if not entry.section.IsCollapsed() then
-                sectionHeight = sectionHeight + (entry.body and entry.body:GetHeight() or 0)
-            end
+            local sectionHeight = entry.section.LayoutHeight(entry.body and entry.body:GetHeight() or 0)
             entry.section:SetHeight(sectionHeight)
             totalHeight = totalHeight + sectionHeight + SECTION_GAP
         end
@@ -57,10 +50,22 @@ local function LayoutGuideTab()
     -- während z.B. BiS-Gear sichtbar ist) die Panel-Höhe verstellen, obwohl
     -- der Guide-Tab-Inhalt gar nicht zu sehen ist.
     if G.SetPanelContentHeight and (not G.GetActiveTab or G.GetActiveTab() == "guide") then
-        G.SetPanelContentHeight(totalHeight)
+        G.SetPanelContentHeight(totalHeight, folding)
     end
 end
 G.LayoutGuideTab = LayoutGuideTab
+
+-- Umbruchhöhen beim Wechsel zum Guide und bei sichtbaren Größenänderungen
+-- nachmessen. Ein inaktiver Tab lässt die Höhe des aktiven Tabs unangetastet.
+function G.RegisterGuideRefresh(refresh)
+    G.RegisterOnDatabaseReady(refresh)
+    G.RegisterOnActiveTabChanged(function(tabKey)
+        if tabKey == "guide" then refresh() end
+    end)
+    G.RegisterOnViewportChanged(function()
+        if G.panel:IsShown() and G.GetActiveTab() == "guide" then refresh() end
+    end)
+end
 
 -- Ersetzt den aktuellen Inhalt eines Guide-Abschnitts (z.B. Platzhalter durch
 -- echte, mit Daten befuellte Darstellung) und layoutet neu.
@@ -82,13 +87,20 @@ local function AddSection(key, title, placeholderText)
     local section, header, content = G.UI.CreateCollapsibleSection({
         parent = guideFrame,
         title = title,
-        onToggle = LayoutGuideTab,
+        layout = LayoutGuideTab,
+        onToggle = function(closed)
+            if G.db then G.db.sectionVisibility[key] = not closed end
+        end,
     })
     local body = MakePlaceholderBody(content, placeholderText)
     body:SetPoint("TOPLEFT", 0, 0)
     body:SetPoint("RIGHT", 0, 0)
 
     G.GuideSections[key] = { section = section, content = content, body = body }
+    G.RegisterOnDatabaseReady(function()
+        section.SetCollapsed(G.db.sectionVisibility[key] == false)
+        LayoutGuideTab()
+    end)
 end
 
 -- Reihenfolge gemäß Spezifikation: Werteziele, Wertepriorität, Omnium Folio.
@@ -100,14 +112,3 @@ AddSection("omniumFolio", L("Omnium Folio"), L("Omnium-Folio-Empfehlungen werden
 LayoutGuideTab()
 G.RegisterTabContent("guide", guideFrame)
 G.SetActiveTab("guide")
-
--- Guide-Tab war evtl. im Hintergrund und der Guard in LayoutGuideTab() hat
--- G.SetPanelContentHeight() deshalb übersprungen -- beim Aktivwerden einmal
--- nachholen, damit die Panel-Höhe wieder zum tatsächlich sichtbaren Inhalt passt.
-if G.RegisterOnActiveTabChanged then
-    G.RegisterOnActiveTabChanged(function(tabKey)
-        if tabKey == "guide" then
-            LayoutGuideTab()
-        end
-    end)
-end

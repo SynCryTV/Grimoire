@@ -148,7 +148,8 @@ local popup = CreateFrame(
     UIParent,
     "BackdropTemplate"
 )
-popup:SetSize(390, 170)
+local WIDTH = 390
+popup:SetWidth(WIDTH)
 popup:SetPoint("CENTER", UIParent, "CENTER", 0, 170)
 popup:SetFrameStrata("DIALOG")
 popup:SetFrameLevel(700)
@@ -159,81 +160,45 @@ popup:RegisterForDrag("LeftButton")
 popup:SetScript("OnDragStart", popup.StartMoving)
 popup:SetScript("OnDragStop", popup.StopMovingOrSizing)
 
-popup:SetBackdrop({
-    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true,
-    tileSize = 16,
-    edgeSize = 14,
-    insets = { left = 4, right = 4, top = 4, bottom = 4 },
-})
-popup:SetBackdropColor(0.035, 0.035, 0.035, 0.97)
-popup:SetBackdropBorderColor(0.45, 0.45, 0.45, 1)
 popup:Hide()
+G.Skin(popup, "dialog")
+G.ScaleWithUI(popup)
 
-local closeButton = CreateFrame(
-    "Button",
-    nil,
-    popup,
-    "UIPanelCloseButton"
-)
-closeButton:SetPoint("TOPRIGHT", popup, "TOPRIGHT", 1, 1)
+G.BookClose(popup)
+G.CreateBanner(popup, "Gruppensucher-Hinweis")
 
-local icon = popup:CreateTexture(nil, "ARTWORK")
-icon:SetSize(38, 38)
-icon:SetPoint("TOPLEFT", popup, "TOPLEFT", 15, -18)
-icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
-
-local title = popup:CreateFontString(
-    nil,
-    "OVERLAY",
-    "GameFontNormalLarge"
-)
-title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, -2)
-title:SetPoint("RIGHT", popup, "RIGHT", -38, 0)
-title:SetJustifyH("LEFT")
-title:SetText(G.L("Gruppensucher-Reminder"))
-
-local activityText = popup:CreateFontString(
-    nil,
-    "OVERLAY",
-    "GameFontHighlight"
-)
-activityText:SetPoint("TOPLEFT", popup, "TOPLEFT", 16, -72)
-activityText:SetPoint("RIGHT", popup, "RIGHT", -16, 0)
+local activityText = G.Label(popup, "GameFontHighlight")
+activityText:SetPoint("TOPLEFT", popup, "TOPLEFT", 16, -86)
+activityText:SetWidth(WIDTH - 32)
 activityText:SetJustifyH("LEFT")
 activityText:SetWordWrap(true)
+G.Tint(activityText, "text")
 
-local difficultyText = popup:CreateFontString(
-    nil,
-    "OVERLAY",
-    "GameFontNormal"
-)
+local difficultyText = G.Label(popup, "GameFontNormal")
 difficultyText:SetPoint(
     "TOPLEFT",
     activityText,
     "BOTTOMLEFT",
     0,
-    -10
+    -6
 )
-difficultyText:SetPoint("RIGHT", popup, "RIGHT", -16, 0)
+difficultyText:SetWidth(WIDTH - 32)
 difficultyText:SetJustifyH("LEFT")
+difficultyText:SetWordWrap(true)
+G.Tint(difficultyText, "accent")
 
-local groupText = popup:CreateFontString(
-    nil,
-    "OVERLAY",
-    "GameFontDisableSmall"
-)
+local groupText = G.Label(popup, "GameFontHighlightSmall")
 groupText:SetPoint(
     "TOPLEFT",
     difficultyText,
     "BOTTOMLEFT",
     0,
-    -8
+    -6
 )
-groupText:SetPoint("RIGHT", popup, "RIGHT", -16, 0)
+groupText:SetWidth(WIDTH - 32)
 groupText:SetJustifyH("LEFT")
-groupText:SetWordWrap(false)
+groupText:SetWordWrap(true)
+G.Tint(groupText, "muted")
 
 local teleportButton = CreateFrame(
     "Button",
@@ -241,28 +206,32 @@ local teleportButton = CreateFrame(
     popup,
     "InsecureActionButtonTemplate, UIPanelButtonTemplate"
 )
-teleportButton:SetSize(180, 24)
-teleportButton:SetPoint("BOTTOMLEFT", popup, "BOTTOMLEFT", 16, 12)
+teleportButton:SetSize(220, 24)
+teleportButton:SetPoint("BOTTOMLEFT", popup, "BOTTOMLEFT", 16, 14)
 teleportButton:SetText(G.L("Zum Dungeon teleportieren"))
 teleportButton:RegisterForClicks("AnyUp")
 teleportButton:Hide()
 
-teleportButton:SetScript("OnEnter", function(self)
+local function ShowTeleportTooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     if not self.spellKnown then
         GameTooltip:SetText(G.L(SPELL_FAILED_NOT_KNOWN or "Zauber nicht erlernt"), 1.0, 0.25, 0.25)
+    elseif self.cooldown and self.cooldown > 0 then
+        GameTooltip:SetText(G.L("Dungeon-Teleport"), 1.0, 0.82, 0.0)
+        GameTooltip:AddLine(G.L("Abklingzeit") .. " · " .. SecondsToTime(self.cooldown), 1.0, 0.82, 0.0)
     else
         GameTooltip:SetText(G.L("Dungeon-Teleport"), 1.0, 0.82, 0.0)
         GameTooltip:AddLine(G.L("Klicken, um zum Dungeon-Eingang zu teleportieren."), 0.9, 0.9, 0.9, true)
     end
     GameTooltip:Show()
-end)
+end
+teleportButton:SetScript("OnEnter", ShowTeleportTooltip)
 teleportButton:SetScript("OnLeave", function()
     GameTooltip:Hide()
 end)
 teleportButton:SetScript("PostClick", function(self)
     if self.spellID and not self.spellKnown and UIErrorsFrame and UIErrorsFrame.AddMessage then
-        UIErrorsFrame:AddMessage(SPELL_FAILED_NOT_KNOWN or "Zauber nicht erlernt", 1.0, 0.20, 0.20, 1.0)
+        UIErrorsFrame:AddMessage(SPELL_FAILED_NOT_KNOWN or G.L("Zauber nicht erlernt"), 1.0, 0.20, 0.20, 1.0)
     end
 end)
 
@@ -273,7 +242,6 @@ local okButton = CreateFrame(
     "UIPanelButtonTemplate"
 )
 okButton:SetSize(100, 24)
-okButton:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -16, 12)
 okButton:SetText(G.L("Alles klar"))
 okButton:SetScript("OnClick", function()
     popup:Hide()
@@ -283,6 +251,88 @@ G.HideGroupFinderReminder = function()
     popup:Hide()
 end
 
+local timer
+local function StopCountdown()
+    if timer then
+        timer:Cancel()
+        timer = nil
+    end
+end
+
+local function UpdateTeleport()
+    if not popup:IsVisible() or InCombatLockdown() then
+        StopCountdown()
+        return
+    end
+    local spellID = teleportButton.spellID
+    local known = G.IsDungeonTeleportKnown(spellID)
+    local remaining = known and G.GetDungeonTeleportCooldown(spellID) or nil
+    local cooling = remaining and remaining > 0
+    local boundSpell = known and not cooling and spellID or nil
+    -- Die Schaltfläche bleibt für den Tooltip erreichbar. Während der
+    -- Abklingzeit und bei unbekannten Zaubern wird keine Aktion ausgelöst.
+    if boundSpell ~= teleportButton.boundSpell then
+        teleportButton:SetAttribute("type", boundSpell and "spell" or nil)
+        teleportButton:SetAttribute("spell", boundSpell)
+        teleportButton.boundSpell = boundSpell
+    end
+    teleportButton.spellKnown = known
+    teleportButton.cooldown = remaining
+    teleportButton:SetAlpha(boundSpell and 1 or 0.65)
+    if cooling then
+        local clock = string.format("%d:%02d:%02d", math.floor(remaining / 3600),
+            math.floor(remaining / 60) % 60, remaining % 60)
+        teleportButton:SetText(G.L("Abklingzeit") .. " · " .. clock)
+        if not timer then timer = C_Timer.NewTicker(1, UpdateTeleport) end
+    else
+        StopCountdown()
+        teleportButton:SetText(known and G.L("Zum Dungeon teleportieren") or G.L("Zauber nicht erlernt"))
+    end
+    if not teleportButton:IsShown() then
+        teleportButton:Show()
+        okButton:ClearAllPoints()
+        okButton:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -16, 14)
+    end
+    if GameTooltip:IsOwned(teleportButton) then ShowTeleportTooltip(teleportButton) end
+end
+
+function G.RefreshGroupFinderTeleport()
+    if not popup:IsVisible() then return end
+    popup:UnregisterAllEvents()
+    if teleportButton.spellID and G.IsDungeonTeleportsEnabled() then
+        if not InCombatLockdown() then
+            popup:RegisterEvent("SPELL_UPDATE_COOLDOWN")
+            popup:RegisterEvent("SPELLS_CHANGED")
+            popup:RegisterEvent("PLAYER_REGEN_DISABLED")
+            UpdateTeleport()
+            return
+        end
+        popup:RegisterEvent("PLAYER_REGEN_ENABLED")
+    end
+    -- Im Kampf nur die Anzeige ausblenden. Keine Abfrage von Zauberdaten,
+    -- keine Attributänderung und keine laufenden Timer.
+    StopCountdown()
+    teleportButton:Hide()
+    okButton:ClearAllPoints()
+    okButton:SetPoint("BOTTOM", popup, "BOTTOM", 0, 14)
+end
+
+popup:HookScript("OnShow", G.RefreshGroupFinderTeleport)
+popup:SetScript("OnEvent", function(_, event)
+    if event == "SPELL_UPDATE_COOLDOWN" or event == "SPELLS_CHANGED" then
+        UpdateTeleport()
+    else
+        G.RefreshGroupFinderTeleport()
+    end
+end)
+popup:SetScript("OnHide", function(self)
+    self:UnregisterAllEvents()
+    StopCountdown()
+end)
+teleportButton:HookScript("OnHide", function(self)
+    if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+end)
+
 local function ShowReminder(data)
     if not IsEnabled() or not data then
         return
@@ -291,41 +341,25 @@ local function ShowReminder(data)
     local activityName = data.activityName or G.L("Unbekannt")
     local difficulty = G.L(data.difficulty or "Unbekannt")
     activityText:SetText(string.format(
-        "%s: |cffffffff%s|r",
+        "%s: %s",
         G.L(data.activityType or "Aktivität"),
         activityName
     ))
 
-    difficultyText:SetText(G.L("Schwierigkeitsgrad: ") .. "|cffffd200" .. difficulty .. "|r")
+    difficultyText:SetText(G.L("Schwierigkeitsgrad: ") .. difficulty)
 
     if data.groupName and data.groupName ~= "" then
-        groupText:SetText(G.L("Gruppe: " .. data.groupName))
+        groupText:SetText(G.L("Gruppe: ") .. data.groupName)
         groupText:Show()
     else
         groupText:Hide()
     end
 
-    local spellID = G.GetDungeonTeleportSpell and G.GetDungeonTeleportSpell(data.activityName)
-    local featureEnabled = not G.IsDungeonTeleportsEnabled or G.IsDungeonTeleportsEnabled()
-    if spellID and featureEnabled and not InCombatLockdown() then
-        local known = G.IsDungeonTeleportKnown and G.IsDungeonTeleportKnown(spellID)
-        teleportButton.spellID = spellID
-        teleportButton.spellKnown = known == true
-        -- Nicht wirklich deaktivieren: So bleibt der Hover-Hinweis auch für
-        -- noch nicht erlernte Keystone-Hero-Teleports erreichbar.
-        teleportButton:SetAlpha(teleportButton.spellKnown and 1 or 0.45)
-        if not InCombatLockdown() then
-            teleportButton:SetAttribute("type", teleportButton.spellKnown and "spell" or nil)
-            teleportButton:SetAttribute("spell", teleportButton.spellKnown and spellID or nil)
-        end
-        teleportButton:Show()
-        okButton:ClearAllPoints()
-        okButton:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -16, 12)
-    else
-        teleportButton:Hide()
-        okButton:ClearAllPoints()
-        okButton:SetPoint("BOTTOM", popup, "BOTTOM", 0, 12)
-    end
+    local textHeight = math.ceil(activityText:GetStringHeight()) + 6
+        + math.ceil(difficultyText:GetStringHeight())
+    if groupText:IsShown() then textHeight = textHeight + 6 + math.ceil(groupText:GetStringHeight()) end
+    popup:SetHeight(86 + textHeight + 14 + okButton:GetHeight() + 14)
+    teleportButton.spellID = G.GetDungeonTeleportSpell(data.activityName)
 
     -- Das Popup lässt sich schnell wegklicken. Die Annahme bleibt deshalb
     -- zusätzlich dauerhaft im Chatfenster nachvollziehbar.
@@ -339,7 +373,12 @@ local function ShowReminder(data)
         )
     end
 
-    popup:Show()
+    if popup:IsShown() then
+        if G.IsFadingOut(popup) then G.SoftShow(popup, .18) end
+        G.RefreshGroupFinderTeleport()
+    else
+        G.SoftShow(popup, .18)
+    end
 end
 
 -- ============================================================================

@@ -3,15 +3,16 @@ local ADDON_NAME, G = ...
 local TAB_KEY = "trinkets"
 
 
-local trinketsFrame = CreateFrame("Frame", "GrimoireTrinketsTab", G.panel)
-trinketsFrame:SetPoint("TOPLEFT", G.selectorBar, "BOTTOMLEFT", 0, -20)
-trinketsFrame:SetPoint("RIGHT", G.panel, "RIGHT", -16, 0)
+local trinketsFrame = CreateFrame("Frame", "GrimoireTrinketsTab", G.content)
+trinketsFrame:SetPoint("TOPLEFT", G.content, "TOPLEFT", 0, 0)
+trinketsFrame:SetPoint("RIGHT", G.content, "RIGHT", 0, 0)
 
 local DD_HEIGHT = 24
 local DD_GAP = 8
-local ROW_HEIGHT = 34
+local ROW_HEIGHT = 38
 local HEADER_HEIGHT = 24
-local ICON_SIZE = 24
+-- Platz für das persönliche S+, die Checkbox und den Rang.
+local RANK_INSET = 82
 local CONTENT_HEIGHT = 500
 
 local TIER_ORDER = { "S", "A", "B", "C", "D" }
@@ -22,21 +23,21 @@ local TIER_COLORS = {
     C = { 0.25, 1.00, 0.45 },
     D = { 0.70, 0.70, 0.70 },
 }
-local PERSONAL_S_PLUS_COLOR = { 0.64, 0.21, 0.93 }
+local PERSONAL_S_PLUS_COLOR = { 0.84, 0.62, 1.00 }
 
 local CONTEXT_OPTIONS = {
     { key = "all",      label = "Alle" },
-    { key = "raid",     label = "Raid" },
-    { key = "dungeon",  label = "Mythic+" },
-    { key = "delves",   label = "Delves" },
-    { key = "crafting", label = "Crafting" },
+    { key = "raid",     label = "Schlachtzug" },
+    { key = "dungeon",  label = "Mythisch+" },
+    { key = "delves",   label = "Tiefen" },
+    { key = "crafting", label = "Herstellung" },
 }
 
 local CONTEXT_LABELS = {
-    raid = "Raid",
+    raid = "Schlachtzug",
     dungeon = "M+",
-    delves = "Delves",
-    crafting = "Crafting",
+    delves = "Tiefen",
+    crafting = "Herstellung",
 }
 
 local CLASS_ORDER = {
@@ -76,7 +77,7 @@ local function ContextText(contexts)
 
     local labels = {}
     for _, context in ipairs(contexts) do
-        labels[#labels + 1] = CONTEXT_LABELS[context] or context
+        labels[#labels + 1] = G.L(CONTEXT_LABELS[context] or context)
     end
     return table.concat(labels, ", ")
 end
@@ -103,8 +104,24 @@ local function SetPersonalMarkerColor(row, isMarked)
     if isMarked then
         row.personalLabel:SetTextColor(unpack(PERSONAL_S_PLUS_COLOR))
     else
-        row.personalLabel:SetTextColor(0.50, 0.50, 0.50)
+        row.personalLabel:SetTextColor(0.72, 0.72, 0.72)
     end
+end
+
+-- WoWs Lua-5.1-lower arbeitet byteweise. Deutsche Großbuchstaben
+-- explizit berücksichtigen und Eingaben mit ss auch für ß finden.
+local function SearchText(text)
+    return (text:gsub("[A-Z]", string.lower):gsub("Ä", "ä"):gsub("Ö", "ö"):gsub("Ü", "ü"):gsub("ß", "ss"))
+end
+
+local refreshQueued = false
+local function RefreshLoadedNames()
+    if refreshQueued then return end
+    refreshQueued = true
+    C_Timer.After(0, function()
+        refreshQueued = false
+        if Refresh and trinketsFrame:IsShown() then Refresh() end
+    end)
 end
 
 local function GetCachedItemName(itemID)
@@ -128,30 +145,11 @@ local function GetCachedItemName(itemID)
         item:ContinueOnItemLoad(function()
             pendingItemNames[itemID] = nil
             itemNameCache[itemID] = item:GetItemName() or ("Item " .. tostring(itemID))
-            if Refresh then Refresh() end
+            RefreshLoadedNames()
         end)
     end
 
     return nil
-end
-
-local function SetFontStringItemQuality(fontString, item)
-    local colorOrR, g, b = item:GetItemQualityColor()
-
-    if type(colorOrR) == "table" then
-        local r = colorOrR.r
-        local cg = colorOrR.g
-        local cb = colorOrR.b
-        if type(r) == "number" and type(cg) == "number" and type(cb) == "number" then
-            fontString:SetTextColor(r, cg, cb)
-            return
-        end
-    elseif type(colorOrR) == "number" and type(g) == "number" and type(b) == "number" then
-        fontString:SetTextColor(colorOrR, g, b)
-        return
-    end
-
-    fontString:SetTextColor(1, 1, 1)
 end
 
 -- ============================================================
@@ -164,133 +162,79 @@ local contextDropdown = CreateFrame(
     trinketsFrame,
     "WowStyle1DropdownTemplate"
 )
-contextDropdown:SetPoint("TOPLEFT", 0, 0)
-contextDropdown:SetSize(125, DD_HEIGHT)
-
-local searchLabel = trinketsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-searchLabel:SetPoint("LEFT", contextDropdown, "RIGHT", 8, 0)
-searchLabel:SetText(G.L("Suche:"))
+G.Dropdown(contextDropdown)
+contextDropdown:SetPoint("TOPLEFT", 0, -18)
+contextDropdown:SetSize(G.FIELD_WIDTH, DD_HEIGHT)
+local contextLabel = G.GearCaption(trinketsFrame, "Bereich", "accent")
+contextLabel:SetPoint("TOPLEFT", 3, 0)
+local searchLabel = G.GearCaption(trinketsFrame, "Name oder ID", "accent")
+searchLabel:SetPoint("TOPLEFT", G.FIELD_RIGHT + 3, 0)
 
 local searchBox = CreateFrame("EditBox", "GrimoireTrinketsSearchBox", trinketsFrame, "InputBoxTemplate")
-searchBox:SetPoint("LEFT", searchLabel, "RIGHT", 6, 0)
-searchBox:SetSize(125, 22)
+searchBox:SetPoint("TOPLEFT", G.FIELD_RIGHT + 6, -18)
+searchBox:SetPoint("TOPRIGHT", -4, -18)
+searchBox:SetHeight(DD_HEIGHT)
 searchBox:SetAutoFocus(false)
+G.Font(searchBox, 13)
 searchBox:SetMaxLetters(60)
+searchBox:SetTextInsets(0, 23, 0, 0)
 searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-searchBox:SetScript("OnTextChanged", function()
+
+local clearSearch = CreateFrame("Button", "GrimoireTrinketsClearSearch", searchBox)
+clearSearch:SetPoint("RIGHT", 0, 0)
+clearSearch:SetSize(22, 22)
+local clearText = G.GearCaption(clearSearch, "×", "accent")
+clearText:SetPoint("CENTER")
+clearSearch:SetScript("OnClick", function()
+    searchBox:SetText("")
+    searchBox:ClearFocus()
+end)
+clearSearch:Hide()
+searchBox:SetScript("OnTextChanged", function(self)
+    clearSearch:SetShown((self:GetText() or "") ~= "")
     if Refresh then Refresh() end
 end)
 
-local ownClassCheckbox = CreateFrame(
-    "CheckButton",
-    "GrimoireTrinketsOwnClassOnly",
-    trinketsFrame,
-    "UICheckButtonTemplate"
-)
-ownClassCheckbox:SetPoint("TOPLEFT", contextDropdown, "BOTTOMLEFT", -4, -6)
-ownClassCheckbox:SetSize(24, 24)
+local filters = G.GearOptions(trinketsFrame, "GrimoireTrinketsFilters", "Rangfilter", 2, 94)
+local infoText = G.GearCaption(filters.button, "Wowhead", "muted")
+infoText:SetPoint("RIGHT", -9, 0)
+local ownClassCheckbox = G.GearCheckbox(filters.body, "GrimoireTrinketsOwnClassOnly", "Nur eigene Klasse", 166)
+ownClassCheckbox:SetPoint("TOPLEFT", 5, -63)
+local personalTooltipCheckbox, personalTooltipLabel = G.GearCheckbox(filters.body,
+    "GrimoireTrinketsPersonalTooltip", "S+ im Tooltip", 166)
+personalTooltipCheckbox:SetPoint("TOPLEFT", 178, -63)
+personalTooltipLabel:SetTextColor(unpack(PERSONAL_S_PLUS_COLOR))
 
-local ownClassLabel = trinketsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-ownClassLabel:SetPoint("LEFT", ownClassCheckbox, "RIGHT", 2, 0)
-ownClassLabel:SetText(G.L("Tooltip: nur eigene Klasse"))
-
--- Kleine Hilfe für Suche, Tierfilter und Tooltip-Optionen.
-local trinketHelp = CreateFrame("Frame", nil, trinketsFrame)
-trinketHelp:SetSize(16, 16)
-trinketHelp:SetPoint("LEFT", ownClassLabel, "RIGHT", 5, 0)
-trinketHelp:EnableMouse(true)
-
-local trinketHelpText = trinketHelp:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-trinketHelpText:SetPoint("CENTER", 0, 0)
-trinketHelpText:SetText(G.L("?"))
-trinketHelpText:SetTextColor(0.72, 0.72, 0.72)
-
+local trinketHelp, trinketHelpText = filters.help, filters.helpText
 trinketHelp:SetScript("OnEnter", function(self)
-    trinketHelpText:SetTextColor(1.0, 0.82, 0.0)
-
+    trinketHelpText:SetAlpha(1)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(G.L("Trinket-Tierliste"))
-    GameTooltip:AddLine(G.L(" "))
-
-    GameTooltip:AddLine(G.L(
-        "Suche"),
-        1.0, 0.82, 0.0
-    )
-    GameTooltip:AddLine(G.L(
-        "Filtert die Trinket-Liste nach dem eingegebenen Namen."),
-        0.85, 0.85, 0.85,
-        true
-    )
-
-    GameTooltip:AddLine(G.L(" "))
-    GameTooltip:AddLine(G.L(
-        "Tier-Filter"),
-        1.0, 0.82, 0.0
-    )
-    GameTooltip:AddLine(G.L(
-        "Mit S, A, B, C und D kannst du mehrere Tiers gleichzeitig ein- oder ausblenden."),
-        0.85, 0.85, 0.85,
-        true
-    )
-    GameTooltip:AddLine(G.L(
-        "Die Listen- und Tooltip-Tiers lassen sich unabhängig voneinander einstellen."),
-        0.85, 0.85, 0.85,
-        true
-    )
-
-    GameTooltip:AddLine(G.L(" "))
-    GameTooltip:AddLine(G.L(
-        "Tooltip: nur eigene Klasse"),
-        1.0, 0.82, 0.0
-    )
-    GameTooltip:AddLine(G.L(
-        "Aktiviert: Im Item-Tooltip werden nur die Specs deiner aktuell gespielten Klasse angezeigt."),
-        0.85, 0.85, 0.85,
-        true
-    )
-    GameTooltip:AddLine(G.L(
-        "Deaktiviert: Der Tooltip kann passende Specs aller Klassen anzeigen."),
-        0.85, 0.85, 0.85,
-        true
-    )
-
-    GameTooltip:AddLine(G.L(" "))
-    GameTooltip:AddLine(G.L("S+ Tooltip"), unpack(PERSONAL_S_PLUS_COLOR))
-    GameTooltip:AddLine(G.L(
-        "Schaltet ausschließlich deine persönlichen S+-Markierungen in Item-Tooltips ein oder aus."),
-        0.85, 0.85, 0.85,
-        true
-    )
-
-    GameTooltip:AddLine(G.L(" "))
-    GameTooltip:AddLine(G.L(
-        "Die Einstellungen werden gespeichert und bleiben nach einem Neustart erhalten."),
-        0.45, 0.85, 1.0,
-        true
-    )
-
+    GameTooltip:SetText(G.L("Schmuckstück-Rangliste"))
+    GameTooltip:AddLine(G.L("Nach Name oder Gegenstands-ID suchen."), 0.85, 0.85, 0.85, true)
+    GameTooltip:AddLine(G.L("Rangfilter"), 1.0, 0.82, 0.0)
+    GameTooltip:AddLine(G.L("Liste und Tooltip haben getrennte Rangfilter."), 0.85, 0.85, 0.85, true)
+    GameTooltip:AddLine(G.L("Nur Spezialisierungen der eigenen Klasse in Tooltips anzeigen."), 0.85, 0.85, 0.85, true)
+    GameTooltip:AddLine(G.L("S+ im Tooltip"), unpack(PERSONAL_S_PLUS_COLOR))
+    GameTooltip:AddLine(G.L("Die Markierung S+ ist persönlich und gilt unabhängig vom Rang."), 0.85, 0.85, 0.85, true)
     GameTooltip:Show()
 end)
 
 trinketHelp:SetScript("OnLeave", function()
-    trinketHelpText:SetTextColor(0.72, 0.72, 0.72)
+    trinketHelpText:SetAlpha(0.8)
     GameTooltip:Hide()
 end)
 
-local personalTooltipCheckbox = CreateFrame(
-    "CheckButton",
-    "GrimoireTrinketsPersonalTooltip",
-    trinketsFrame,
-    "UICheckButtonTemplate"
-)
-personalTooltipCheckbox:SetPoint("LEFT", trinketHelp, "RIGHT", 5, 0)
-personalTooltipCheckbox:SetSize(22, 22)
-
-local personalTooltipLabel = trinketsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-personalTooltipLabel:SetPoint("LEFT", personalTooltipCheckbox, "RIGHT", 0, 0)
-personalTooltipLabel:SetText(G.L("S+ Tooltip"))
-personalTooltipLabel:SetTextColor(unpack(PERSONAL_S_PLUS_COLOR))
+local function ExplainFilter(button, text)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(G.L(text), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", GameTooltip_Hide)
+end
+ExplainFilter(ownClassCheckbox, "Nur Spezialisierungen der eigenen Klasse in Tooltips anzeigen.")
+ExplainFilter(personalTooltipCheckbox, "S+ im Gegenstandstooltip anzeigen.")
 
 ownClassCheckbox:SetScript("OnClick", function(self)
     if not G.db then return end
@@ -302,104 +246,40 @@ personalTooltipCheckbox:SetScript("OnClick", function(self)
     G.db.showPersonalTrinketSTierInTooltips = self:GetChecked() == true
 end)
 
-local tierLabel = trinketsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-tierLabel:SetPoint("TOPLEFT", ownClassCheckbox, "BOTTOMLEFT", 4, -4)
-tierLabel:SetText(G.L("Tier:"))
-
-local tierCheckboxes = {}
-local lastLabel = tierLabel
-
-for _, tier in ipairs(TIER_ORDER) do
-    local cb = CreateFrame(
-        "CheckButton",
-        "GrimoireTrinketsTierFilter" .. tier,
-        trinketsFrame,
-        "UICheckButtonTemplate"
-    )
-    cb:SetSize(22, 22)
-
-    if lastLabel == tierLabel then
-        cb:SetPoint("LEFT", tierLabel, "RIGHT", 6, 0)
-    else
-        cb:SetPoint("LEFT", lastLabel, "RIGHT", 8, 0)
+local function TierControls(caption, name, dbKey, y, refreshList)
+    local label = G.GearCaption(filters.body, caption, "accent")
+    label:SetPoint("TOPLEFT", 10, -(y + 6))
+    local checks = {}
+    for i, tier in ipairs(TIER_ORDER) do
+        local cb, text = G.GearCheckbox(filters.body, name .. tier, tier, 48)
+        cb:SetPoint("TOPLEFT", 82 + (i - 1) * 54, -y)
+        text:SetTextColor(unpack(GetTierColor(tier)))
+        cb.tier = tier
+        cb:SetScript("OnClick", function(self)
+            if not G.db then return end
+            G.db[dbKey] = G.db[dbKey] or {}
+            G.db[dbKey][self.tier] = self:GetChecked() == true
+            if refreshList and Refresh then Refresh() end
+        end)
+        checks[tier] = cb
     end
-
-    local label = trinketsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    label:SetPoint("LEFT", cb, "RIGHT", 0, 0)
-    label:SetText(G.L(tier))
-
-    local tc = GetTierColor(tier)
-    label:SetTextColor(tc[1], tc[2], tc[3])
-
-    cb.tier = tier
-    cb.label = label
-    cb:SetScript("OnClick", function(self)
-        if not G.db then return end
-        G.db.trinketTierFilters = G.db.trinketTierFilters or {}
-        G.db.trinketTierFilters[self.tier] = self:GetChecked() and true or false
-        if Refresh then Refresh() end
-    end)
-
-    tierCheckboxes[tier] = cb
-    lastLabel = label
+    return checks
 end
-
-local infoText = trinketsFrame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-infoText:SetPoint("LEFT", lastLabel, "RIGHT", 10, 0)
-infoText:SetText(G.L("Wowhead"))
-
-local tooltipTierLabel = trinketsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-tooltipTierLabel:SetPoint("TOPLEFT", tierLabel, "BOTTOMLEFT", 0, -4)
-tooltipTierLabel:SetText(G.L("Tooltip:"))
-
-local tooltipTierCheckboxes = {}
-local lastTooltipLabel = tooltipTierLabel
-for _, tier in ipairs(TIER_ORDER) do
-    local cb = CreateFrame(
-        "CheckButton",
-        "GrimoireTrinketsTooltipTierFilter" .. tier,
-        trinketsFrame,
-        "UICheckButtonTemplate"
-    )
-    cb:SetSize(22, 22)
-
-    if lastTooltipLabel == tooltipTierLabel then
-        cb:SetPoint("LEFT", tooltipTierLabel, "RIGHT", 6, 0)
-    else
-        cb:SetPoint("LEFT", lastTooltipLabel, "RIGHT", 8, 0)
-    end
-
-    local label = trinketsFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    label:SetPoint("LEFT", cb, "RIGHT", 0, 0)
-    label:SetText(G.L(tier))
-    local tc = GetTierColor(tier)
-    label:SetTextColor(tc[1], tc[2], tc[3])
-
-    cb.tier = tier
-    cb:SetScript("OnClick", function(self)
-        if not G.db then return end
-        G.db.trinketTooltipTierFilters = G.db.trinketTooltipTierFilters or {}
-        G.db.trinketTooltipTierFilters[self.tier] = self:GetChecked() == true
-    end)
-
-    tooltipTierCheckboxes[tier] = cb
-    lastTooltipLabel = label
-end
+local tierCheckboxes = TierControls("Liste", "GrimoireTrinketsTierFilter", "trinketTierFilters", 5, true)
+local tooltipTierCheckboxes = TierControls("Tooltip", "GrimoireTrinketsTooltipTierFilter", "trinketTooltipTierFilters", 33, false)
 
 local scrollFrame = CreateFrame(
     "ScrollFrame",
     "GrimoireTrinketsScrollFrame",
-    trinketsFrame,
-    "UIPanelScrollFrameTemplate"
+    trinketsFrame
 )
-local TOP_CONTROLS_HEIGHT = DD_HEIGHT + 82
-scrollFrame:SetPoint("TOPLEFT", trinketsFrame, "TOPLEFT", 0, -(TOP_CONTROLS_HEIGHT + DD_GAP))
-scrollFrame:SetPoint("RIGHT", trinketsFrame, "RIGHT", -26, 0)
-scrollFrame:SetHeight(CONTENT_HEIGHT - TOP_CONTROLS_HEIGHT - DD_GAP)
+scrollFrame:SetPoint("TOPLEFT", filters, "BOTTOMLEFT", 0, -DD_GAP)
+scrollFrame:SetPoint("RIGHT", trinketsFrame, "RIGHT", -20, 0)
+scrollFrame:SetHeight(CONTENT_HEIGHT - filters:ControlsHeight() - DD_GAP)
 
 local scrollChild = CreateFrame("Frame", nil, scrollFrame)
 scrollChild:SetPoint("TOPLEFT")
-scrollChild:SetWidth(1)
+scrollChild:SetWidth(math.max(1, scrollFrame:GetWidth()))
 scrollChild:SetHeight(1)
 scrollFrame:SetScrollChild(scrollChild)
 
@@ -407,155 +287,90 @@ scrollFrame:HookScript("OnSizeChanged", function(self)
     scrollChild:SetWidth(math.max(1, self:GetWidth()))
 end)
 
--- ============================================================
--- Soft / inertial mouse-wheel scrolling
--- ============================================================
-scrollFrame:EnableMouseWheel(true)
-
-local smoothTarget = 0
-local smoothCurrent = 0
-local smoothRunning = false
-local SCROLL_STEP = 78
-local SCROLL_SPEED = 13
-
-local function GetMaxScroll()
-    local childHeight = scrollChild:GetHeight() or 0
-    local frameHeight = scrollFrame:GetHeight() or 0
-    return math.max(0, childHeight - frameHeight)
-end
-
-local function ClampScroll(value)
-    return math.max(0, math.min(GetMaxScroll(), value))
-end
-
-local function StartSmoothScroll()
-    if smoothRunning then return end
-    smoothRunning = true
-
-    scrollFrame:SetScript("OnUpdate", function(self, elapsed)
-        local maxScroll = GetMaxScroll()
-        smoothTarget = math.max(0, math.min(maxScroll, smoothTarget))
-
-        local diff = smoothTarget - smoothCurrent
-        if math.abs(diff) < 0.35 then
-            smoothCurrent = smoothTarget
-            self:SetVerticalScroll(smoothCurrent)
-            self:SetScript("OnUpdate", nil)
-            smoothRunning = false
-            return
-        end
-
-        -- Framerate-unabhängiges Ease-Out. Dadurch fühlt sich das Mausrad
-        -- eher wie ein weiches Trackpad/iPhone-Scrollen an als wie Zeilensprünge.
-        local factor = 1 - math.exp(-SCROLL_SPEED * elapsed)
-        smoothCurrent = smoothCurrent + diff * factor
-        self:SetVerticalScroll(smoothCurrent)
-    end)
-end
-
-scrollFrame:SetScript("OnMouseWheel", function(self, delta)
-    -- Falls der Scrollbalken zwischenzeitlich manuell bewegt wurde,
-    -- von dessen aktueller Position weiterarbeiten.
-    if not smoothRunning then
-        smoothCurrent = self:GetVerticalScroll() or 0
-        smoothTarget = smoothCurrent
-    end
-
-    smoothTarget = ClampScroll(smoothTarget - (delta * SCROLL_STEP))
-    StartSmoothScroll()
+local ResetList = G.SmoothScroll(scrollFrame, scrollChild, 76)
+G.RegisterOnActiveTabChanged(function(key)
+    if key == TAB_KEY then ResetList() end
 end)
 
--- Wenn der Nutzer den normalen Blizzard-Scrollbalken zieht/klickt,
--- synchronisieren wir beim nächsten Mausradimpuls wieder von dort.
-local scrollBar = scrollFrame.ScrollBar
-if scrollBar then
-    scrollBar:HookScript("OnValueChanged", function(_, value)
-        if not smoothRunning then
-            smoothCurrent = value or 0
-            smoothTarget = smoothCurrent
-        end
-    end)
-end
-
 local rows = {}
+local trinketSlots = { invSlot = INVSLOT_TRINKET1 or 13, pairedSlot = INVSLOT_TRINKET2 or 14 }
 local headers = {}
 
-local fallbackText = scrollChild:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+local fallbackText = G.Label(scrollChild, "GameFontHighlightSmall")
 fallbackText:SetPoint("TOPLEFT", 4, -4)
 fallbackText:SetPoint("RIGHT", scrollChild, "RIGHT", -4, 0)
 fallbackText:SetJustifyH("LEFT")
-fallbackText:SetTextColor(0.6, 0.6, 0.6)
+G.Tint(fallbackText, "muted")
 fallbackText:Hide()
 
 local function CreateHeader(index)
-    local header = scrollChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    header:SetJustifyH("LEFT")
+    local header = CreateFrame("Frame", nil, scrollChild)
+    header:SetHeight(HEADER_HEIGHT)
+    local title = G.Label(header, "GameFontNormal")
+    title:SetPoint("LEFT", 5, 0)
+    local line = header:CreateTexture(nil, "BORDER")
+    line:SetPoint("LEFT", title, "RIGHT", 9, 0)
+    line:SetPoint("RIGHT", header, "RIGHT", -4, 0)
+    line:SetHeight(1)
+    line:SetColorTexture(1, 1, 1)
+    G.Tint(line, "edge", .62)
+    header.title = title
     headers[index] = header
     return header
 end
 
 local function CreateRow(index)
-    local row = CreateFrame("Frame", nil, scrollChild)
+    local row = CreateFrame("Button", nil, scrollChild)
+    row.slotDef = trinketSlots
     row:SetHeight(ROW_HEIGHT)
-
-    local ownedHighlight = row:CreateTexture(nil, "BACKGROUND")
-    ownedHighlight:SetAllPoints()
-    ownedHighlight:SetColorTexture(0.3, 0.9, 0.3, 0.10)
-    ownedHighlight:Hide()
-    row.ownedHighlight = ownedHighlight
-
-    local iconButton = CreateFrame("Button", nil, row)
-    iconButton:SetSize(ICON_SIZE, ICON_SIZE)
-    iconButton:SetPoint("LEFT", 4, 0)
-
-    local iconTexture = iconButton:CreateTexture(nil, "ARTWORK")
-    iconTexture:SetAllPoints()
-    iconTexture:SetTexture(134400)
-    iconButton.texture = iconTexture
-
-    iconButton:SetScript("OnEnter", function(self)
+    row:SetScript("OnEnter", function(self)
         if not self.itemId then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetItemByID(self.itemId)
+        G.ShowGearTooltip(self)
+        local detail = row.detailText:GetText()
+        if detail and detail ~= "" then GameTooltip:AddLine(detail, 0.7, 0.82, 1, true) end
         GameTooltip:Show()
     end)
-    iconButton:SetScript("OnLeave", GameTooltip_Hide)
-    row.iconButton = iconButton
+    row:SetScript("OnLeave", GameTooltip_Hide)
 
-    local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    nameText:SetPoint("TOPLEFT", iconButton, "TOPRIGHT", 7, -1)
-    nameText:SetPoint("RIGHT", row, "RIGHT", -36, 0)
-    nameText:SetJustifyH("LEFT")
-    nameText:SetWordWrap(false)
-    row.nameText = nameText
-
-    local detailText = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    detailText:SetPoint("TOPLEFT", nameText, "BOTTOMLEFT", 0, -2)
-    detailText:SetPoint("RIGHT", row, "RIGHT", -36, 0)
+    G.StyleGearRow(row, index, RANK_INSET)
+    local detailText = G.Label(row, "GameFontDisableSmall")
+    detailText:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 9, -1)
+    detailText:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -RANK_INSET, 4)
     detailText:SetJustifyH("LEFT")
     detailText:SetWordWrap(false)
+    G.Tint(detailText, "muted")
     row.detailText = detailText
 
-    local tierText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    local tierText = G.Label(row, "GameFontNormalLarge")
     tierText:SetPoint("RIGHT", row, "RIGHT", -4, 0)
     tierText:SetWidth(28)
     tierText:SetJustifyH("CENTER")
     row.tierText = tierText
 
     local personalCheck = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
-    personalCheck:SetSize(28, 22)
+    personalCheck:SetSize(22, 22)
     personalCheck:SetPoint("RIGHT", tierText, "LEFT", -2, 0)
+    personalCheck:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self:GetChecked() and G.L("Persönliche Markierung entfernen")
+            or G.L("Als persönlichen Favoriten markieren"))
+        GameTooltip:Show()
+    end)
+    personalCheck:SetScript("OnLeave", GameTooltip_Hide)
     personalCheck:SetScript("OnClick", function(self)
         if not self.itemId or not G.db then return end
         G.db.personalTrinketSTier = G.db.personalTrinketSTier or {}
         G.db.personalTrinketSTier[self.itemId] = self:GetChecked() and true or nil
+        GameTooltip:Hide()
         SetPersonalMarkerColor(row, self:GetChecked())
         if Refresh then Refresh() end
     end)
-    local label = personalCheck:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    label:SetPoint("CENTER", 0, 0)
-    label:SetText(G.L("S+"))
-    label:SetTextColor(0.50, 0.50, 0.50)
+    local label = G.Label(personalCheck, "GameFontNormalSmall")
+    label:SetPoint("RIGHT", personalCheck, "LEFT", -1, 0)
+    label:SetText("S+")
+    label:SetWidth(19)
+    label:SetJustifyH("CENTER")
+    label:SetTextColor(0.72, 0.72, 0.72)
     row.personalCheck = personalCheck
     row.personalLabel = label
 
@@ -573,41 +388,36 @@ local function HideUnused(usedRows, usedHeaders)
     end
 end
 
-local function ReportContentHeight()
-    trinketsFrame:SetHeight(CONTENT_HEIGHT)
-    if G.SetPanelContentHeight and G.GetActiveTab and G.GetActiveTab() == TAB_KEY then
-        G.SetPanelContentHeight(CONTENT_HEIGHT)
-    end
+G.ObserveGearChanges(trinketsFrame, rows)
+
+local listHeight = 0
+local function ReportContentHeight(folding)
+    if G.GetActiveTab() ~= TAB_KEY then return end
+    local height = math.max(filters:ControlsHeight() + DD_GAP + 65, math.min(CONTENT_HEIGHT, G.MaxContentHeight()))
+    trinketsFrame:SetHeight(height)
+    scrollFrame:SetHeight(math.max(1, height - filters:ControlsHeight() - DD_GAP))
+    scrollChild:SetHeight(math.max(listHeight, scrollFrame:GetHeight()))
+    G.SetPanelContentHeight(height, folding)
 end
+filters.onToggle = function() ReportContentHeight(true) end
+G.RegisterOnViewportChanged(ReportContentHeight)
 
+local lastSearch, lastClass, lastSpec, lastContext
 Refresh = function()
-    if G.db then
-        ownClassCheckbox:SetChecked(not G.db.trinketTiersAllClasses)
-        personalTooltipCheckbox:SetChecked(G.db.showPersonalTrinketSTierInTooltips ~= false)
-        for _, tier in ipairs(TIER_ORDER) do
-            if tierCheckboxes[tier] then
-                tierCheckboxes[tier]:SetChecked(IsTierEnabled(tier))
-            end
-            if tooltipTierCheckboxes[tier] then
-                tooltipTierCheckboxes[tier]:SetChecked(IsTooltipTierEnabled(tier))
-            end
-        end
-    else
-        ownClassCheckbox:SetChecked(true)
-        personalTooltipCheckbox:SetChecked(true)
-        for _, tier in ipairs(TIER_ORDER) do
-            if tierCheckboxes[tier] then
-                tierCheckboxes[tier]:SetChecked(true)
-            end
-            if tooltipTierCheckboxes[tier] then
-                tooltipTierCheckboxes[tier]:SetChecked(true)
-            end
-        end
+    ownClassCheckbox:SetChecked(not (G.db and G.db.trinketTiersAllClasses))
+    personalTooltipCheckbox:SetChecked(not G.db or G.db.showPersonalTrinketSTierInTooltips ~= false)
+    local enabled = 0
+    for _, tier in ipairs(TIER_ORDER) do
+        local show = IsTierEnabled(tier)
+        if show then enabled = enabled + 1 end
+        tierCheckboxes[tier]:SetChecked(show)
+        tooltipTierCheckboxes[tier]:SetChecked(IsTooltipTierEnabled(tier))
     end
+    filters.title:SetText(string.format("%s   %d/%d", G.L("Rangfilter"), enabled, #TIER_ORDER))
 
-    local searchQuery = (searchBox:GetText() or ""):lower():match("^%s*(.-)%s*$") or ""
+    local searchQuery = SearchText(searchBox:GetText() or ""):match("^%s*(.-)%s*$") or ""
 
-    contextDropdown:SetText(G.L(
+    G.SetDropdownText(contextDropdown, G.L(
         (function()
             for _, option in ipairs(CONTEXT_OPTIONS) do
                 if option.key == selectedContext then return option.label end
@@ -633,17 +443,22 @@ Refresh = function()
     local specKey = G.GetSelectedSpec and G.GetSelectedSpec()
     local trinkets = classToken and specKey and GetSpecTrinkets(classToken, specKey)
 
+    if lastSearch ~= searchQuery or lastClass ~= classToken or lastSpec ~= specKey or lastContext ~= selectedContext then
+        lastSearch, lastClass, lastSpec, lastContext = searchQuery, classToken, specKey, selectedContext
+        ResetList()
+    end
     fallbackText:Hide()
 
     if not trinkets or #trinkets == 0 then
         HideUnused(0, 0)
-        fallbackText:SetText(G.L("Keine Trinket-Tierdaten für diese Spec verfügbar."))
+        fallbackText:SetText(G.L("Keine Schmuckstücke für diese Spezialisierung verfügbar."))
         fallbackText:Show()
-        scrollChild:SetHeight(60)
+        listHeight = 60
         ReportContentHeight()
         return
     end
 
+    local loadingNames = false
     local byTier = {}
     local personalEntries = {}
     for _, tier in ipairs(TIER_ORDER) do
@@ -655,17 +470,19 @@ Refresh = function()
             and entry.tier
             and byTier[entry.tier]
             and HasContext(entry, selectedContext)
+            and (IsPersonalSTier(entry.itemId) or IsTierEnabled(entry.tier))
         then
             local include = true
-            if searchQuery ~= "" then
+            if searchQuery ~= "" and tostring(entry.itemId) ~= searchQuery then
                 local itemName = GetCachedItemName(entry.itemId)
-                include = itemName and itemName:lower():find(searchQuery, 1, true) ~= nil
+                if not itemName then loadingNames = true end
+                include = itemName and SearchText(itemName):find(searchQuery, 1, true) ~= nil
             end
 
             if include then
                 if IsPersonalSTier(entry.itemId) then
                     personalEntries[#personalEntries + 1] = entry
-                elseif IsTierEnabled(entry.tier) then
+                else
                     byTier[entry.tier][#byTier[entry.tier] + 1] = entry
                 end
             end
@@ -680,14 +497,14 @@ Refresh = function()
     local displayGroups = {}
     if #personalEntries > 0 then
         displayGroups[#displayGroups + 1] = {
-            label = "S+-Tier (Markiert)",
+            label = G.L("S+ · Persönliche Favoriten"),
             color = PERSONAL_S_PLUS_COLOR,
             entries = personalEntries,
         }
     end
     for _, tier in ipairs(TIER_ORDER) do
         displayGroups[#displayGroups + 1] = {
-            label = tier .. "-Tier",
+            label = string.format(G.L("Rang %s"), tier),
             color = GetTierColor(tier),
             entries = byTier[tier],
         }
@@ -702,9 +519,10 @@ Refresh = function()
             local tc = group.color
 
             header:ClearAllPoints()
-            header:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 4, -y)
-            header:SetText(G.L(group.label))
-            header:SetTextColor(tc[1], tc[2], tc[3])
+            header:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 0, -y)
+            header:SetPoint("TOPRIGHT", scrollChild, "TOPRIGHT", 0, -y)
+            header.title:SetText(group.label)
+            header.title:SetTextColor(tc[1], tc[2], tc[3])
             header:Show()
             y = y + HEADER_HEIGHT
 
@@ -716,28 +534,22 @@ Refresh = function()
                 row:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 0, -y)
                 row:SetPoint("RIGHT", scrollChild, "RIGHT", 0, 0)
 
-                row.iconButton.itemId = entry.itemId
-                row.iconButton.texture:SetTexture(134400)
+                row.itemId = entry.itemId
+                row.icon:SetTexture(134400)
 
-                row.nameText:SetText(G.L("Item " .. tostring(entry.itemId)))
-                row.nameText:SetTextColor(1, 1, 1)
+                row.nameText:SetText(itemNameCache[entry.itemId] or ("Item " .. tostring(entry.itemId)))
+                row.baseItem = nil
+                G.UpdateGearEquipped(row)
 
                 local context = ContextText(entry.contexts)
-                if entry.source and entry.source ~= "" then
-                    row.detailText:SetText(G.L(
-                        (context ~= "" and (context .. "  •  ") or "") .. entry.source
-                    ))
-                else
-                    row.detailText:SetText(G.L(context))
-                end
+                local source = G.GearSourceLabel(entry.source)
+                row.detailText:SetText(context ~= "" and source ~= "" and (context .. "  ·  " .. source)
+                    or (context .. source))
 
                 local tc = GetTierColor(entry.tier)
                 row.tierText:SetText(G.L(entry.tier))
                 row.tierText:SetTextColor(tc[1], tc[2], tc[3])
 
-                local equipped1 = GetInventoryItemID("player", INVSLOT_TRINKET1)
-                local equipped2 = GetInventoryItemID("player", INVSLOT_TRINKET2)
-                row.ownedHighlight:SetShown(entry.itemId == equipped1 or entry.itemId == equipped2)
                 row.personalCheck.itemId = entry.itemId
                 row.personalCheck:SetChecked(IsPersonalSTier(entry.itemId))
                 SetPersonalMarkerColor(row, IsPersonalSTier(entry.itemId))
@@ -745,11 +557,14 @@ Refresh = function()
                 local item = Item:CreateFromItemID(entry.itemId)
                 item:ContinueOnItemLoad(function()
                     -- Row kann inzwischen recycelt worden sein.
-                    if row.iconButton.itemId ~= entry.itemId then return end
+                    if row.itemId ~= entry.itemId then return end
 
-                    row.iconButton.texture:SetTexture(item:GetItemIcon() or 134400)
-                    row.nameText:SetText(G.L(item:GetItemName() or ("Item " .. tostring(entry.itemId))))
-                    SetFontStringItemQuality(row.nameText, item)
+                    row.icon:SetTexture(item:GetItemIcon() or 134400)
+                    local name = item:GetItemName()
+                    if name then itemNameCache[entry.itemId] = name end
+                    row.nameText:SetText(name or ("Item " .. tostring(entry.itemId)))
+                    row.baseItem = item
+                    G.UpdateGearEquipped(row)
                 end)
 
                 row:Show()
@@ -763,12 +578,13 @@ Refresh = function()
     HideUnused(rowIndex, headerIndex)
 
     if not any then
-        fallbackText:SetText(G.L("Keine Trinkets passen zu Filter oder Suche."))
+        fallbackText:SetText(loadingNames and G.L("Namen werden geladen …")
+            or G.L("Keine passenden Schmuckstücke gefunden."))
         fallbackText:Show()
         y = 60
     end
 
-    scrollChild:SetHeight(math.max(y, scrollFrame:GetHeight()))
+    listHeight = y
     ReportContentHeight()
 end
 
@@ -778,7 +594,6 @@ if G.RegisterOnActiveTabChanged then
     G.RegisterOnActiveTabChanged(function(tabKey)
         if tabKey == TAB_KEY then
             Refresh()
-            ReportContentHeight()
         end
     end)
 end
@@ -855,7 +670,7 @@ local function TooltipAlreadyHasBestGear(tooltip)
     return false
 end
 
-local function FindTrinketMatches(itemID, ignoreTierFilter)
+local function FindTrinketMatches(itemID)
     local matches = {}
     local tierRank = { S = 1, A = 2, B = 3, C = 4, D = 5 }
 
@@ -877,7 +692,7 @@ local function FindTrinketMatches(itemID, ignoreTierFilter)
                     if trinkets then
                         for _, entry in ipairs(trinkets) do
                             if entry.itemId == itemID
-                                and (ignoreTierFilter or IsTooltipTierEnabled(entry.tier))
+                                and IsTooltipTierEnabled(entry.tier)
                             then
                                 matches[#matches + 1] = {
                                     classToken = classToken,
@@ -923,34 +738,12 @@ local function OnTooltipTrinket(tooltip, tooltipData)
     local matches = FindTrinketMatches(itemID)
     -- S+ bleibt sichtbar, selbst wenn das zugrundeliegende normale Tier
     -- für Tooltips ausgeblendet wurde.
-    local personalMatches = personal and FindTrinketMatches(itemID, true) or nil
     if not personal and #matches == 0 then return end
     if TooltipAlreadyHasBestGear(tooltip) then return end
 
     tooltip:AddLine(G.L(" "))
     if personal then
         tooltip:AddLine(G.L("Persönliches S+-Tier"), unpack(PERSONAL_S_PLUS_COLOR))
-        local personalMatch = personalMatches and personalMatches[1]
-        local pr, pg, pb = unpack(PERSONAL_S_PLUS_COLOR)
-        if personalMatch then
-            local specName, specIcon = G.GetSpecInfo(personalMatch.classToken, personalMatch.specKey)
-            local className = G.GetClassDisplayName(personalMatch.classToken) or personalMatch.classToken
-            local personalText = specIcon and G.GetSpecIconMarkup(specIcon, 14) or ""
-            personalText = personalText .. (specName or personalMatch.specKey) .. " " .. className
-            tooltip:AddDoubleLine(
-                personalText,
-                "S+",
-                pr, pg, pb,
-                pr, pg, pb
-            )
-        else
-            tooltip:AddDoubleLine(
-                G.L("Persönlich markiert"),
-                "S+",
-                pr, pg, pb,
-                pr, pg, pb
-            )
-        end
     end
     if #matches == 0 then tooltip:Show(); return end
     tooltip:AddLine(G.L("Beste Ausrüstung"), 1.00, 0.82, 0.20)

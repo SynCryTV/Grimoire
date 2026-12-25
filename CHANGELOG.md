@@ -1,5 +1,41 @@
 # Änderungsverlauf
 
+## 6.0.0
+
+### Grimoire V6
+
+Open `/grim` to explore the redesigned book. Your gear lists, stat targets, shopping tools and combat alerts now share one interface.
+
+### Combat alerts
+
+- Track Bloodlust, Heroism and similar haste buffs on your character. Bloodlust alerts start enabled. Turn on Power Infusion separately in **Alerts**.
+- Click **Test** outside combat and drag the preview to position it. **Stop** ends the preview and its sound.
+- Show a draining crest, countdown, progress bar or a combination. Adjust effects, size (60–180%) and transparency (0–90%) separately for each alert.
+- Mix Horde and Alliance artwork and calls on either faction. Choose an audio channel, use a custom OGG or MP3, or mute either alert. The help icon explains how to change sounds.
+- The Power Infusion preview plays the full call. In combat, the built-in calls use a shorter version lasting up to five seconds.
+
+**Moving from GrimoirePulse?** Disable GrimoirePulse in the AddOns menu and type `/reload`. While Pulse handles an alert, Grimoire only offers its preview.
+
+### Gear and trinkets
+
+- Equipped recommendations now show a check mark and the tooltip for your actual item, including upgrades, sockets and enchants. This also covers returning Mythic+ items whose base version has a much lower item level.
+- Grimoire checks both ring and trinket slots, handles swapped weapons and refreshes the tooltip when you change equipment.
+- Compare gear alternatives on separate rows. Expand alert options or trinket filters only when you need them, and find trinkets by name or item ID.
+
+### Upgrades and the Auction House
+
+- See how many recommended enchants, gems and consumables you have in your bags at the listed rank. Bank items are excluded. Toggle **Show bag counts** in **Settings** to change both windows.
+- The book and Auction House now share favorite indicators and report when only some items could be added.
+- Auction House search notices appear below the panel so the last recommendation stays visible.
+
+### Appearance and navigation
+
+- Grimoire follows your character's faction by default. Click a preview in **Settings** to use Horde, Alliance or Neutral across characters.
+- Adjust window size (75–140%) and transparency (0–75%) independently of alerts. The book fits smaller screens without changing your preferred zoom.
+- Navigate with labeled tabs, clearer fonts and matching artwork across the book, Auction House and group reminders.
+- Scroll smoothly with the mouse wheel or drag the gold slider. Tabs and class selectors stay in view. The Guide remembers collapsed sections.
+- Stat targets now show your current rating, the target and the exact difference side by side.
+
 ## 5.5.5
 
 ### Gear and stat targets

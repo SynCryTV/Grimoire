@@ -1,9 +1,14 @@
 local ADDON_NAME, G = ...
 
 -- Namespace-weite Konstanten
-G.PANEL_WIDTH_DEFAULT = 340
-G.PANEL_WIDTH_MIN = 260
-G.PANEL_WIDTH_MAX = 500
+-- Alle Seiten teilen dieselbe logische Breite. Die Größe wird als Ganzes skaliert.
+G.PANEL_WIDTH_DEFAULT = 450
+G.PAGE_LEFT, G.PAGE_RIGHT = 22, 28
+G.PAGE_WIDTH = G.PANEL_WIDTH_DEFAULT - G.PAGE_LEFT - G.PAGE_RIGHT
+G.FIELD_WIDTH = (G.PAGE_WIDTH - 10) / 2
+G.FIELD_RIGHT = G.FIELD_WIDTH + 10
+G.PAGE_TOP = 166
+G.PAGE_BOTTOM = 22
 
 -- Rang-Farben (Wertepriorität-Rangliste UND Tooltip-Rang-Zahlen nutzen
 -- dieselbe Tabelle, damit sie garantiert gleich aussehen).
@@ -16,7 +21,10 @@ G.RANK_COLORS = {
 }
 
 local DB_DEFAULTS = {
-    panelWidth = G.PANEL_WIDTH_DEFAULT,
+    themeMode = "auto",
+    uiScale = 1,
+    uiTransparency = 0,
+    showBagCounts = true,
     showLoginMessage = true,
     showStatPriorityInTooltips = true,
     highlightToggleButtons = true,

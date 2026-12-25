@@ -2,9 +2,9 @@ local ADDON_NAME, G = ...
 
 local TAB_KEY = "enhancements"
 
-local frame = CreateFrame("Frame", "GrimoireEnhancementsTab", G.panel)
-frame:SetPoint("TOPLEFT", G.selectorBar, "BOTTOMLEFT", 0, -20)
-frame:SetPoint("RIGHT", G.panel, "RIGHT", -16, 0)
+local frame = CreateFrame("Frame", "GrimoireEnhancementsTab", G.content)
+frame:SetPoint("TOPLEFT")
+frame:SetPoint("RIGHT")
 
 -- KeystoneLoot liefert die Sockel direkt aus seiner BiS-Liste. Für
 -- Verzauberungs-Items und Verbrauchsgüter bleibt Wowhead die Quelle, denn
@@ -18,92 +18,89 @@ local function SaveEnhancementsView()
     G.db.enhancementsView.sourceKey = selectedSource
     G.db.enhancementsView.context = selectedKeystoneContext
 end
-local TOP_INSET = 30
+local TOP_INSET = 38
 local sourceDropdown = CreateFrame("DropdownButton", "GrimoireEnhancementSourceDD", frame, "WowStyle1DropdownTemplate")
+G.Dropdown(sourceDropdown)
 sourceDropdown:SetPoint("TOPLEFT", 0, 0)
-sourceDropdown:SetSize(174, 24)
+sourceDropdown:SetSize(G.FIELD_WIDTH, 26)
 
-local sourceHint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-sourceHint:SetPoint("LEFT", sourceDropdown, "RIGHT", 8, 0)
-sourceHint:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
-sourceHint:SetJustifyH("LEFT")
-
--- ============================================================
--- Soft Toast / In-Panel-Bestätigung
--- ============================================================
-
-local toast = CreateFrame("Frame", nil, G.panel, "BackdropTemplate")
-toast:SetSize(250, 34)
-toast:SetPoint("BOTTOM", G.panel, "BOTTOM", 0, 18)
-toast:SetFrameStrata("DIALOG")
-toast:SetFrameLevel(G.panel:GetFrameLevel() + 30)
-toast:SetBackdrop({
-    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true,
-    tileSize = 16,
-    edgeSize = 10,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
-})
-toast:SetBackdropColor(0.04, 0.04, 0.04, 0.94)
-toast:SetBackdropBorderColor(0.35, 0.35, 0.35, 0.95)
-toast:SetAlpha(0)
-toast:Hide()
-
-local toastIcon = toast:CreateTexture(nil, "ARTWORK")
-toastIcon:SetSize(16, 16)
-toastIcon:SetPoint("LEFT", toast, "LEFT", 9, 0)
-toastIcon:SetAtlas("common-icon-checkmark", false)
-
-local toastText = toast:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-toastText:SetPoint("LEFT", toastIcon, "RIGHT", 7, 0)
-toastText:SetPoint("RIGHT", toast, "RIGHT", -10, 0)
-toastText:SetJustifyH("LEFT")
-toastText:SetWordWrap(false)
-
-local toastGeneration = 0
-
-local function ShowToast(message, kind)
-    toastGeneration = toastGeneration + 1
-    local generation = toastGeneration
-
-    toastText:SetText(G.L(message or ""))
-
-    if kind == "warning" then
-        toastIcon:SetAtlas("common-icon-redx", false)
-    else
-        toastIcon:SetAtlas("common-icon-checkmark", false)
-    end
-
-    toast:SetAlpha(0)
-    toast:Show()
-
-    if G.SoftAlpha then
-        G.SoftAlpha(toast, 1, 0.16)
-    else
-        toast:SetAlpha(1)
-    end
-
-    C_Timer.After(2.1, function()
-        if generation ~= toastGeneration then return end
-
-        if G.SoftHide then
-            G.SoftHide(toast, 0.22)
-        elseif G.SoftAlpha then
-            G.SoftAlpha(toast, 0, 0.22, function()
-                if generation == toastGeneration then
-                    toast:Hide()
-                    toast:SetAlpha(1)
-                end
-            end)
-        else
-            toast:Hide()
+function G.UI.SourceNote(parent, dropdown)
+    local hint = CreateFrame("Frame", nil, parent)
+    hint:SetPoint("LEFT", dropdown, "RIGHT", 8, 0)
+    hint:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
+    hint:SetHeight(26)
+    hint:EnableMouse(true)
+    local label = G.Label(hint, "GameFontHighlightSmall")
+    label:SetAllPoints()
+    label:SetJustifyH("LEFT")
+    G.Tint(label, "muted")
+    hint:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self.summary)
+        if self.detail then
+            GameTooltip:AddLine(self.detail, .92, .92, .92, true)
+            GameTooltip:AddLine(self.dates, .78, .78, .82, true)
         end
+        GameTooltip:Show()
     end)
+    hint:SetScript("OnLeave", GameTooltip_Hide)
+    return function(source, class, spec, context, fallback)
+        local keystone = source == "keystoneloot"
+        local origin = keystone and "KeystoneLoot" or "Wowhead"
+        G.SetDropdownText(dropdown, origin)
+        if keystone then
+            local data = GrimoireKeystoneLootData and GrimoireKeystoneLootData[class]
+            local specData = data and data[spec]
+            local stamp = specData and specData.updated
+            local pick = context == "Overall" and G.L("Gesamt") or context or G.L("Unbekannt")
+            hint.summary = pick .. " · " .. G.L("Edelsteine") .. "\n" .. (fallback and "Wowhead" or "KeystoneLoot")
+            hint.detail = G.L("Verzauberungen und Verbrauchsgüter von Wowhead")
+            hint.dates = "Import " .. (Grimoire_LastScrape or "–") .. " · API " .. (stamp and stamp:sub(1,10) or "–")
+        else
+            hint.summary = G.L("Alle Empfehlungen von Wowhead")
+            hint.detail, hint.dates = nil, nil
+        end
+        label:SetText(hint.summary)
+    end
 end
+local updateSource = G.UI.SourceNote(frame, sourceDropdown)
 
+function G.UI.MakeNotice(parent)
+    local toast = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    if parent.grimoireNoticeSpace then
+        toast:SetSize(parent:GetWidth() - 24, 38)
+        toast:SetPoint("TOP", parent, "BOTTOM", 0, -8)
+    else
+        toast:SetSize(328, 38)
+        toast:SetPoint("BOTTOM", 0, 18)
+    end
+    toast:SetFrameStrata("TOOLTIP")
+    toast:SetFrameLevel(parent:GetFrameLevel() + 50)
+    G.Skin(toast, "dialog")
+    toast:Hide()
+    local icon = toast:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(16, 16)
+    icon:SetPoint("LEFT", 9, 0)
+    local text = G.Label(toast, "GameFontHighlightSmall")
+    text:SetPoint("LEFT", icon, "RIGHT", 7, 0)
+    text:SetPoint("RIGHT", -10, 0)
+    text:SetJustifyH("LEFT")
+    if parent.grimoireNoticeSpace then text:SetMaxLines(2) end
+    local token = 0
+    return function(message, kind)
+        token = token + 1
+        local generation = token
+        text:SetText(G.L(message or ""))
+        toast:SetHeight(math.max(38, text:GetStringHeight() + 20))
+        icon:SetAtlas(kind == "warning" and "common-icon-redx" or "common-icon-checkmark", false)
+        G.SoftShow(toast, .14)
+        C_Timer.After(2.5, function()
+            if token == generation then G.SoftHide(toast, .18) end
+        end)
+    end
+end
+local ShowToast = G.UI.MakeNotice(G.panel)
 
--- ============================================================
 -- Einzelnen Itemnamen fürs Auktionshaus kopieren
 -- ============================================================
 
@@ -126,26 +123,18 @@ copyPopup:SetSize(330, 72)
 copyPopup:SetPoint("CENTER", G.panel, "CENTER", 0, 0)
 copyPopup:SetFrameStrata("DIALOG")
 copyPopup:SetFrameLevel(9999)
-copyPopup:SetBackdrop({
-    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true,
-    tileSize = 16,
-    edgeSize = 12,
-    insets = { left = 4, right = 4, top = 4, bottom = 4 },
-})
-copyPopup:SetBackdropColor(0.035, 0.035, 0.035, 0.97)
-copyPopup:SetBackdropBorderColor(0.42, 0.42, 0.42, 1)
-copyPopup:EnableMouse(true)
+G.Skin(copyPopup, "dialog")
 copyPopup:Hide()
 
-local copyTitle = copyPopup:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+local copyTitle = G.Label(copyPopup, "GameFontNormalSmall")
 copyTitle:SetPoint("TOPLEFT", copyPopup, "TOPLEFT", 10, -8)
 copyTitle:SetText(G.L("Itemname kopieren"))
+G.Tint(copyTitle, "accent")
 
-local copyHint = copyPopup:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+local copyHint = G.Label(copyPopup, "GameFontDisableSmall")
 copyHint:SetPoint("TOPRIGHT", copyPopup, "TOPRIGHT", -32, -8)
 copyHint:SetText(G.L("Strg+C"))
+G.Tint(copyHint, "muted")
 
 -- Schließen-Button, falls das Fenster versehentlich geöffnet wurde.
 local copyCloseButton = CreateFrame("Button", nil, copyPopup, "UIPanelCloseButton")
@@ -158,6 +147,7 @@ copyEdit:SetPoint("RIGHT", copyPopup, "RIGHT", -10, 0)
 copyEdit:SetHeight(26)
 copyEdit:SetAutoFocus(false)
 copyEdit:SetFontObject("GameFontHighlight")
+G.Font(copyEdit, 13)
 copyEdit:SetJustifyH("LEFT")
 copyEdit:SetMaxLetters(300)
 
@@ -183,12 +173,15 @@ copyClickCatcher:SetScript("OnClick", function()
     CloseCopyPopup(false)
 end)
 
+frame:HookScript("OnHide", function() CloseCopyPopup(false) end)
+
 local function ShowCopyPopup(itemID, fallbackName)
     if not itemID then return end
 
     copyGeneration = copyGeneration + 1
     local generation = copyGeneration
 
+    local resolved = false
     local function ShowName(name)
         if generation ~= copyGeneration then return end
 
@@ -210,12 +203,13 @@ local function ShowCopyPopup(itemID, fallbackName)
 
     local item = Item:CreateFromItemID(itemID)
     item:ContinueOnItemLoad(function()
+        resolved = true
         ShowName(item:GetItemName())
     end)
 
     -- Falls das Item bereits geladen ist bzw. der Callback verzögert kommt,
     -- steht sofort ein brauchbarer Fallback bereit.
-    if fallbackName and fallbackName ~= "" then
+    if not resolved and fallbackName and fallbackName ~= "" then
         ShowName(fallbackName)
     end
 end
@@ -252,8 +246,7 @@ copyEdit:SetScript("OnKeyDown", function(self, key)
 end)
 
 local SECTION_GAP = 6
-local ROW_HEIGHT = 28
-local ICON_SIZE = 20
+local ROW_HEIGHT = 38
 
 local CONSUMABLE_SLOT_NAMES = {
     ["flask"] = true,
@@ -310,11 +303,11 @@ local function SetItemQuality(fontString, item)
     if type(colorOrR) == "table" then
         local r, cg, cb = colorOrR.r, colorOrR.g, colorOrR.b
         if type(r) == "number" and type(cg) == "number" and type(cb) == "number" then
-            fontString:SetTextColor(r, cg, cb)
+            G.ItemInk(fontString, r, cg, cb)
             return
         end
     elseif type(colorOrR) == "number" and type(g) == "number" and type(b) == "number" then
-        fontString:SetTextColor(colorOrR, g, b)
+        G.ItemInk(fontString, colorOrR, g, b)
         return
     end
 
@@ -355,13 +348,6 @@ function G.GetEnhancementData(classToken, specKey, source, requestedContext)
         enchants = wowhead and wowhead.enchants or {},
         consumables = wowhead and wowhead.consumables or {},
     }, context, false
-end
-
-function G.GetGemSourceHint(context, fallback)
-    if fallback then
-        return G.L("Edelsteine") .. " · " .. G.L("Ersatz von Wowhead")
-    end
-    return string.format(G.L("KeystoneLoot (%s)"), context)
 end
 
 local function NormalizeSlotKey(slot)
@@ -708,7 +694,7 @@ local function SendSectionToAuctionator(sectionTitle, entries)
         list:ClearItems()
         list:AppendItems(items)
 
-        ShowToast(G.L(string.format("%d Items → Auctionator-Liste", #items)))
+        ShowToast(string.format(G.L("%d Items → Auctionator-Liste"), #items))
     end)
 end
 
@@ -767,84 +753,105 @@ local function QueueFavorite(itemID)
     pending[tostring(itemID)] = true
 end
 
-local function ApplyPendingFavorites()
-    local pending = GetPendingFavorites()
-    if not pending or not CanUseAuctionFavorites() then return end
-
-    local completed = 0
-
-    for itemIDString in pairs(pending) do
-        local itemID = tonumber(itemIDString)
-        local ok, reason = SetFavoriteByItemID(itemID)
-
-        if ok then
-            pending[itemIDString] = nil
-            completed = completed + 1
-        elseif reason == "max" then
-            ShowToast(G.L("Maximale Anzahl an Favoriten erreicht."), "warning")
-            break
-        end
-    end
-
-    if completed > 0 then
-        ShowToast(G.L(string.format("%d Favoriten gesetzt", completed)))
-    end
-end
-
-local function FavoriteSectionItems(entries)
-    if not entries or #entries == 0 then
-        ShowToast(G.L("Keine Items in diesem Abschnitt."), "warning")
-        return
-    end
-
-    local added = 0
-    local queued = 0
-    local already = 0
-
-    for _, entry in ipairs(entries) do
-        local itemID = entry.item and entry.item.itemId
-
-        if itemID then
-            if CanUseAuctionFavorites() then
-                local ok, reason = SetFavoriteByItemID(itemID)
-
-                if ok and reason == "added" then
-                    added = added + 1
-                elseif ok and reason == "already" then
-                    already = already + 1
-                elseif reason == "max" then
-                    ShowToast(G.L("Maximale Anzahl an Favoriten erreicht."), "warning")
-                    break
-                else
-                    QueueFavorite(itemID)
-                    queued = queued + 1
-                end
-            else
-                QueueFavorite(itemID)
-                queued = queued + 1
+-- Both views use the same favorite status and show only one result per action.
+local sections = {}
+function G.UI.UpdateFavorite(entry)
+    local btn = entry.favoriteButton
+    local items = entry.currentEntries
+    local all = items and #items > 0 and CanUseAuctionFavorites() and C_AuctionHouse.IsFavoriteItem ~= nil
+    if all then
+        for _, pick in ipairs(items) do
+            local key = C_AuctionHouse.MakeItemKey(pick.item.itemId)
+            if not key or not C_AuctionHouse.IsFavoriteItem(key) then
+                all = false
+                break
             end
         end
     end
+    btn.favoriteNormal:SetAtlas(all and "auctionhouse-icon-favorite" or "auctionhouse-icon-favorite-off", false)
+    btn.favoriteHighlight:SetAlpha(all and .2 or .45)
+    btn.isFullyFavorited = all
+end
 
-    if added > 0 then
-        ShowToast(G.L(string.format("%d Favoriten gesetzt", added)))
-    end
+local function SyncFavorites()
+    for _, entry in ipairs(sections) do G.UI.UpdateFavorite(entry) end
+    local ah = G.AuctionHouseEnhancements
+    if ah and ah.UpdateFavorites and ah.panel:IsShown() then ah.UpdateFavorites() end
+end
 
-    if already > 0 then
-        if added == 0 and queued == 0 then
-            ShowToast(G.L(string.format("%d Items bereits favorisiert", already)))
+local function ApplyPendingFavorites()
+    local pending = GetPendingFavorites()
+    if not pending or not next(pending) or not CanUseAuctionFavorites() then return end
+    local completed, limit = 0, false
+    for key in pairs(pending) do
+        local ok, reason = SetFavoriteByItemID(tonumber(key))
+        if ok then
+            pending[key] = nil
+            completed = completed + 1
+        elseif reason == "max" then
+            limit = true
+            break
         end
     end
-
-    if queued > 0 then
-        ShowToast(G.L(string.format("%d Favoriten vorgemerkt", queued)))
+    local ah = G.AuctionHouseEnhancements
+    local message = string.format(G.L(limit and "%d gesetzt · Favoritenlimit erreicht" or "%d Favoriten gesetzt"), completed)
+    if not limit and next(pending) then message = G.L("Favoriten konnten nicht vollständig gesetzt werden.") end
+    if ah and ah.panel:IsShown() then
+        ah.Notify(message, next(pending) and "warning")
+    elseif G.panel:IsShown() then
+        ShowToast(message, next(pending) and "warning")
+    else
+        print("|cffe5bf80Grimoire|r · " .. message)
     end
+end
+
+function G.UI.FavoriteEntries(entries, notify, allowQueue)
+    if not entries or #entries == 0 then return end
+    local added, queued, already, failed = 0, 0, 0, 0
+    local limit = false
+    for _, entry in ipairs(entries) do
+        local id = entry.item.itemId
+        local ok, reason = SetFavoriteByItemID(id)
+        if ok then
+            if reason == "already" then already = already + 1 else added = added + 1 end
+        elseif reason == "max" then
+            limit = true
+            break
+        elseif allowQueue then
+            QueueFavorite(id)
+            queued = queued + 1
+        else
+            failed = failed + 1
+        end
+    end
+    if limit then
+        notify(string.format(G.L("%d gesetzt · Favoritenlimit erreicht"), added), "warning")
+    elseif failed > 0 then
+        notify(string.format(G.L("%d gesetzt · %d fehlgeschlagen"), added, failed), "warning")
+    elseif queued > 0 and added > 0 then
+        notify(string.format(G.L("%d gesetzt · %d vorgemerkt"), added, queued))
+    elseif queued > 0 then
+        notify(string.format(G.L("%d Favoriten vorgemerkt"), queued))
+    elseif added > 0 then
+        notify(string.format(G.L("%d Favoriten gesetzt"), added))
+    else
+        notify(string.format(G.L("%d bereits favorisiert"), already))
+    end
+    C_Timer.After(.30, SyncFavorites)
 end
 
 local favoriteEventFrame = CreateFrame("Frame")
 favoriteEventFrame:RegisterEvent("AUCTION_HOUSE_SHOW")
-favoriteEventFrame:SetScript("OnEvent", function()
-    C_Timer.After(0.25, ApplyPendingFavorites)
+favoriteEventFrame:RegisterEvent("AUCTION_HOUSE_FAVORITES_UPDATED")
+local syncPending
+favoriteEventFrame:SetScript("OnEvent", function(_, event)
+    if event == "AUCTION_HOUSE_SHOW" then C_Timer.After(.25, ApplyPendingFavorites) end
+    if syncPending then return end
+    syncPending = true
+    C_Timer.After(.1, function()
+        syncPending = nil
+        SyncFavorites()
+    end)
 end)
 
 local SECTION_DEFS = {
@@ -854,83 +861,145 @@ local SECTION_DEFS = {
 }
 
 G.EnhancementSections = SECTION_DEFS
-local sections = {}
 
-local function CreateRow(parent)
-    local row = CreateFrame("Frame", nil, parent)
+-- Gleiche Namen können verschiedene Qualitätsstufen bezeichnen. Nur die
+-- empfohlene Item-ID zählen, ohne Bank, Aufladungen, Material- oder Kriegsmeutenbank.
+local bagWatcher = CreateFrame("Frame")
+local visibleSections = {}
+local function UpdateBagCounts(entry, counts)
+    for _, row in ipairs(entry.rows) do
+        local id = row.itemId
+        local amount
+        if id and G.db and G.db.showBagCounts ~= false then
+            amount = counts[id]
+            if amount == nil then
+                amount = C_Item.GetItemCount(id, false, false, false, false)
+                if issecretvalue and issecretvalue(amount) then amount = nil end
+                counts[id] = amount
+            end
+        end
+        if row.bagAmount ~= amount then
+            row.bagAmount = amount
+            if amount ~= nil then
+                row.bagText:SetText(string.format(G.L("In Tasche: %d"), amount))
+                row.bagText:SetAlpha(amount > 0 and 1 or .76)
+            end
+            row.bagText:SetShown(amount ~= nil)
+        end
+    end
+end
+
+-- Beide Fenster teilen einen Ereignisempfänger. Kein neuer Listenaufbau,
+-- kein Zurücksetzen der Scrollposition, pro Taschenänderung nur ein Abruf je ID.
+local function RefreshVisibleStacks()
+    local counts = {}
+    for entry in pairs(visibleSections) do UpdateBagCounts(entry, counts) end
+end
+bagWatcher:SetScript("OnEvent", RefreshVisibleStacks)
+
+function G.UI.RefreshBagCounts(enabled)
+    if enabled and next(visibleSections) then bagWatcher:RegisterEvent("BAG_UPDATE_DELAYED")
+    else bagWatcher:UnregisterEvent("BAG_UPDATE_DELAYED") end
+    RefreshVisibleStacks()
+end
+
+function G.UI.WatchEnhancementBags(entry)
+    local function ShowCounts()
+        if not next(visibleSections) and G.db and G.db.showBagCounts ~= false then
+            bagWatcher:RegisterEvent("BAG_UPDATE_DELAYED")
+        end
+        visibleSections[entry] = true
+        UpdateBagCounts(entry, {})
+    end
+    entry.body:HookScript("OnShow", ShowCounts)
+    entry.body:HookScript("OnHide", function()
+        visibleSections[entry] = nil
+        if not next(visibleSections) then bagWatcher:UnregisterEvent("BAG_UPDATE_DELAYED") end
+    end)
+    if entry.body:IsVisible() then ShowCounts() end
+end
+
+local function CreateRow(parent, onItemClick, hint, index)
+    local row = CreateFrame("Button", nil, parent)
     row:SetHeight(ROW_HEIGHT)
-
-    local iconButton = CreateFrame("Button", nil, row)
-    iconButton:SetSize(ICON_SIZE, ICON_SIZE)
-    iconButton:SetPoint("LEFT", 4, 0)
-
-    local icon = iconButton:CreateTexture(nil, "ARTWORK")
-    icon:SetAllPoints()
-    icon:SetTexture(134400)
-    iconButton.texture = icon
-
-    iconButton:SetScript("OnEnter", function(self)
+    row.slotText = G.Label(row, "GameFontHighlightSmall")
+    row.slotText:SetJustifyH("LEFT")
+    row.slotText:SetWordWrap(false)
+    G.Tint(row.slotText, "muted")
+    row:SetScript("OnEnter", function(self)
         if not self.itemId then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetItemByID(self.itemId)
+        if self.bagAmount ~= nil then
+            GameTooltip:AddLine(G.L("Nur diese Gegenstands-ID, ohne Bank."), .8, .8, .84, true)
+        end
+        GameTooltip:AddLine(G.L(hint), 1, .84, .5, true)
         GameTooltip:Show()
     end)
-    iconButton:SetScript("OnLeave", GameTooltip_Hide)
-
-    row.iconButton = iconButton
-
-    local slotText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    slotText:SetPoint("LEFT", iconButton, "RIGHT", 5, 0)
-    slotText:SetWidth(76)
-    slotText:SetJustifyH("LEFT")
-    slotText:SetWordWrap(false)
-    slotText:SetTextColor(0.65, 0.65, 0.65)
-    row.slotText = slotText
-
-    local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    nameText:SetPoint("LEFT", slotText, "RIGHT", 3, 0)
-    nameText:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    nameText:SetJustifyH("LEFT")
-    nameText:SetWordWrap(false)
-    row.nameText = nameText
-
-    -- Klickfläche für den einzelnen Itemnamen.
-    -- Das Icon behält weiterhin seinen normalen Tooltip.
-    local copyButton = CreateFrame("Button", nil, row)
-    copyButton:SetPoint("LEFT", iconButton, "RIGHT", 2, 0)
-    copyButton:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-    copyButton:SetPoint("TOP", row, "TOP", 0, 0)
-    copyButton:SetPoint("BOTTOM", row, "BOTTOM", 0, 0)
-    copyButton:RegisterForClicks("LeftButtonUp")
-
-    copyButton:SetScript("OnEnter", function(self)
-        if not self.itemId then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(G.L("Itemname kopieren"))
-        GameTooltip:AddLine(G.L(
-            "Klicken → Name öffnen, danach Strg+C drücken."),
-            0.8, 0.8, 0.8,
-            true
-        )
-        GameTooltip:Show()
+    row:SetScript("OnLeave", GameTooltip_Hide)
+    row:SetScript("OnClick", function(self)
+        if self.itemId then onItemClick(self.itemId, self.itemName) end
     end)
-
-    copyButton:SetScript("OnLeave", function()
-        GameTooltip:Hide()
-    end)
-
-    copyButton:SetScript("OnClick", function(self)
-        if not self.itemId then return end
-        ShowCopyPopup(self.itemId, self.fallbackName)
-    end)
-
-    row.copyButton = copyButton
-
-    row:Hide()
+    G.StyleGearRow(row, index, 6, true)
+    row.bagText = G.Label(row, "GameFontHighlightSmall", 12)
+    row.bagText:SetPoint("BOTTOMRIGHT", -7, 5)
+    row.bagText:SetWordWrap(false)
+    G.Tint(row.bagText, "accent")
+    row.bagText:Hide()
+    row.slotText:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 9, -1)
+    row.slotText:SetPoint("BOTTOMRIGHT", row.bagText, "BOTTOMLEFT", -9, 0)
     return row
 end
 
-local function Layout()
+function G.UI.FillEnhancementRows(entry, data, onClick, hint, animate)
+    local items = entry.collector(data)
+    local count = math.max(1, #items)
+    entry.currentEntries = items
+    entry.favoriteButton:SetEnabled(#items > 0)
+    entry.auctionButton:SetEnabled(#items > 0)
+    G.UI.UpdateFavorite(entry)
+    for i = 1, count do
+        local row = entry.rows[i] or CreateRow(entry.body, onClick, hint, i)
+        entry.rows[i] = row
+        row:SetPoint("TOPLEFT", 0, -(i-1)*ROW_HEIGHT)
+        row:SetPoint("RIGHT", 0, 0)
+        local pick = items[i]
+        row.itemId = pick and pick.item.itemId
+        row.itemName = pick and pick.item.name
+        row.slotText:SetText(pick and G.L(pick.label) or "")
+        row.nameText:SetText(G.L(pick and "Wird geladen …" or "Keine Daten verfügbar."))
+        G.Tint(row.nameText, "muted")
+        row.icon:SetTexture(134400)
+        row.iconFrame:SetShown(pick ~= nil)
+        if pick then
+            local id = row.itemId
+            local item = Item:CreateFromItemID(id)
+            item:ContinueOnItemLoad(function()
+                if row.itemId ~= id then return end
+                row.itemName = item:GetItemName() or pick.item.name or G.L("Unbekannt")
+                row.icon:SetTexture(item:GetItemIcon() or 134400)
+                row.nameText:SetText(row.itemName)
+                SetItemQuality(row.nameText, item)
+            end)
+        end
+        G.StopFade(row)
+        row:SetAlpha(1)
+        row:Show()
+        if animate and row:IsVisible() then
+            row:SetAlpha(.4)
+            G.SoftAlpha(row, 1, .16)
+        end
+    end
+    for i = count + 1, #entry.rows do
+        entry.rows[i].itemId = nil
+        entry.rows[i]:Hide()
+    end
+    if visibleSections[entry] then UpdateBagCounts(entry, {}) end
+    entry.body:SetHeight(count * ROW_HEIGHT)
+    return count * ROW_HEIGHT
+end
+
+local function Layout(folding)
     local totalHeight = 0
 
     for _, entry in ipairs(sections) do
@@ -938,10 +1007,7 @@ local function Layout()
         entry.section:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -(TOP_INSET + totalHeight))
         entry.section:SetPoint("RIGHT", frame, "RIGHT", 0, 0)
 
-        local sectionHeight = 22
-        if not entry.section.IsCollapsed() then
-            sectionHeight = sectionHeight + (entry.body and entry.body:GetHeight() or 0)
-        end
+        local sectionHeight = entry.section.LayoutHeight(entry.body and entry.body:GetHeight() or 0)
 
         entry.section:SetHeight(sectionHeight)
         totalHeight = totalHeight + sectionHeight + SECTION_GAP
@@ -954,7 +1020,7 @@ local function Layout()
     frame:SetHeight(TOP_INSET + totalHeight)
 
     if G.SetPanelContentHeight and G.GetActiveTab and G.GetActiveTab() == TAB_KEY then
-        G.SetPanelContentHeight(TOP_INSET + totalHeight)
+        G.SetPanelContentHeight(TOP_INSET + totalHeight, folding)
     end
 end
 
@@ -970,46 +1036,9 @@ for _, def in ipairs(SECTION_DEFS) do
     local section, header, content = G.UI.CreateCollapsibleSection({
         parent = frame,
         title = def.title,
+        layout = Layout,
         onToggle = function()
             SaveVisibility(def.key, sectionEntry.section)
-
-            local isOpening = not sectionEntry.section.IsCollapsed()
-
-            if isOpening and sectionEntry.content then
-                -- Der Inhalt darf beim Aufklappen noch nicht sichtbar sein,
-                -- solange Section + Hauptpanel ihre neue Höhe anfahren.
-                sectionEntry.content:SetAlpha(0)
-            end
-
-            -- Zuerst Section und Panel auf die neue Größe bringen.
-            Layout()
-
-            if isOpening and sectionEntry.content then
-                local expectedSection = sectionEntry.section
-
-                -- G.SoftHeight(panel) läuft 0.22 s.
-                -- Erst danach den Inhalt sanft einblenden.
-                C_Timer.After(0.23, function()
-                    if not expectedSection
-                        or expectedSection.IsCollapsed()
-                        or not sectionEntry.content
-                    then
-                        return
-                    end
-
-                    sectionEntry.content:SetAlpha(0)
-                    sectionEntry.content:Show()
-
-                    if G.SoftAlpha then
-                        G.SoftAlpha(sectionEntry.content, 1, 0.15)
-                    else
-                        sectionEntry.content:SetAlpha(1)
-                    end
-                end)
-            elseif sectionEntry.content then
-                -- Für den nächsten Öffnungsvorgang sauber zurücksetzen.
-                sectionEntry.content:SetAlpha(1)
-            end
         end,
     })
 
@@ -1023,32 +1052,28 @@ for _, def in ipairs(SECTION_DEFS) do
     sectionEntry.currentEntries = {}
 
     local favoriteButton = CreateFrame("Button", nil, header)
-    favoriteButton:SetSize(18, 18)
+    favoriteButton:SetSize(23, 23)
     favoriteButton:SetPoint("RIGHT", header, "RIGHT", -4, 0)
     favoriteButton:SetFrameLevel(header:GetFrameLevel() + 5)
 
     local favoriteNormal = favoriteButton:CreateTexture(nil, "ARTWORK")
     favoriteNormal:SetPoint("CENTER")
-    favoriteNormal:SetSize(13, 13)
+    favoriteNormal:SetSize(16, 16)
     favoriteNormal:SetAtlas("auctionhouse-icon-favorite-off", false)
     favoriteButton.favoriteNormal = favoriteNormal
 
     local favoriteHighlight = favoriteButton:CreateTexture(nil, "HIGHLIGHT")
     favoriteHighlight:SetPoint("CENTER")
-    favoriteHighlight:SetSize(13, 13)
+    favoriteHighlight:SetSize(16, 16)
     favoriteHighlight:SetAtlas("auctionhouse-icon-favorite", false)
     favoriteHighlight:SetAlpha(0.45)
     favoriteButton.favoriteHighlight = favoriteHighlight
 
-    local auctionButton = CreateFrame("Button", nil, header, "UIPanelButtonTemplate")
-    auctionButton:SetSize(34, 18)
-    auctionButton:SetPoint("RIGHT", favoriteButton, "LEFT", -4, 0)
-    auctionButton:SetText(G.L("AH"))
-    auctionButton:SetFrameLevel(header:GetFrameLevel() + 5)
+    local auctionButton = G.ListButton(header, favoriteButton)
 
     favoriteButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(G.L("Auktionshaus-Favoriten"))
+        GameTooltip:SetText(G.L(self.isFullyFavorited and "Alle als Favoriten markiert" or "Auktionshaus-Favoriten"))
         GameTooltip:AddLine(G.L(
             "Markiert alle Items dieses Abschnitts als Favoriten im normalen WoW-Auktionshaus."),
             0.8, 0.8, 0.8,
@@ -1069,7 +1094,7 @@ for _, def in ipairs(SECTION_DEFS) do
     end)
 
     favoriteButton:SetScript("OnClick", function()
-        FavoriteSectionItems(sectionEntry.currentEntries)
+        G.UI.FavoriteEntries(sectionEntry.currentEntries, ShowToast, true)
     end)
 
     auctionButton:SetScript("OnEnter", function(self)
@@ -1090,6 +1115,7 @@ for _, def in ipairs(SECTION_DEFS) do
     auctionButton:SetScript("OnClick", function()
         SendSectionToAuctionator(sectionEntry.title, sectionEntry.currentEntries)
     end)
+    G.ButtonGlow(auctionButton)
 
     sectionEntry.auctionButton = auctionButton
     sectionEntry.favoriteButton = favoriteButton
@@ -1099,6 +1125,7 @@ for _, def in ipairs(SECTION_DEFS) do
     body:SetPoint("RIGHT", 0, 0)
     body:SetHeight(1)
     sectionEntry.body = body
+    G.UI.WatchEnhancementBags(sectionEntry)
 
     sections[#sections + 1] = sectionEntry
 end
@@ -1109,107 +1136,8 @@ local function ApplySavedVisibility()
     for _, entry in ipairs(sections) do
         local wantedOpen = G.db.sectionVisibility[entry.key] ~= false
 
-        -- Je nach Version der gemeinsamen UI-Komponente kann SetCollapsed
-        -- vorhanden sein. Falls nicht, bleibt der Standardzustand bestehen.
-        if entry.section.SetCollapsed then
-            entry.section.SetCollapsed(not wantedOpen)
-        elseif entry.section.SetExpanded then
-            entry.section.SetExpanded(wantedOpen)
-        end
+        entry.section.SetCollapsed(not wantedOpen)
     end
-end
-
-local function RefreshSection(entry, specData, animate)
-    local items = entry.collector(specData)
-    entry.currentEntries = items
-
-    if entry.auctionButton then
-        entry.auctionButton:SetEnabled(#items > 0)
-    end
-    if entry.favoriteButton then
-        entry.favoriteButton:SetEnabled(#items > 0)
-    end
-
-    if #items == 0 then
-        local row = entry.rows[1]
-        if not row then
-            row = CreateRow(entry.body)
-            entry.rows[1] = row
-        end
-
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", entry.body, "TOPLEFT", 0, 0)
-        row:SetPoint("RIGHT", entry.body, "RIGHT", 0, 0)
-        row.iconButton.itemId = nil
-        row.copyButton.itemId = nil
-        row.copyButton.fallbackName = nil
-        row.iconButton.texture:SetTexture(134400)
-        row.slotText:SetText(G.L(""))
-        row.nameText:SetText(G.L("Keine Daten verfügbar."))
-        row.nameText:SetTextColor(0.55, 0.55, 0.55)
-        row:SetAlpha(1)
-        row:Show()
-
-        for i = 2, #entry.rows do
-            entry.rows[i]:Hide()
-        end
-
-        entry.body:SetHeight(ROW_HEIGHT)
-        return
-    end
-
-    for i, itemEntry in ipairs(items) do
-        local row = entry.rows[i]
-        if not row then
-            row = CreateRow(entry.body)
-            entry.rows[i] = row
-        end
-
-        local itemID = itemEntry.item.itemId
-
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", entry.body, "TOPLEFT", 0, -((i - 1) * ROW_HEIGHT))
-        row:SetPoint("RIGHT", entry.body, "RIGHT", 0, 0)
-
-        row.iconButton.itemId = itemID
-        row.copyButton.itemId = itemID
-        row.copyButton.fallbackName = itemEntry.item.name
-        row.iconButton.texture:SetTexture(134400)
-        row.slotText:SetText(G.L(itemEntry.label or ""))
-        row.nameText:SetText(G.L(itemEntry.item.name or ("Item " .. tostring(itemID))))
-        row.nameText:SetTextColor(1, 1, 1)
-
-        local item = Item:CreateFromItemID(itemID)
-        item:ContinueOnItemLoad(function()
-            if row.iconButton.itemId ~= itemID then return end
-
-            row.iconButton.texture:SetTexture(item:GetItemIcon() or 134400)
-            local localizedName = item:GetItemName() or itemEntry.item.name or ("Item " .. tostring(itemID))
-            row.nameText:SetText(G.L(localizedName))
-            row.copyButton.fallbackName = localizedName
-            SetItemQuality(row.nameText, item)
-        end)
-
-        if animate and G.SoftShow and not entry.section.IsCollapsed() then
-            row:SetAlpha(0)
-            row:Show()
-            C_Timer.After((i - 1) * 0.018, function()
-                if row.iconButton.itemId == itemID then
-                    G.SoftShow(row, 0.14)
-                end
-            end)
-        else
-            row:SetAlpha(1)
-            row:Show()
-        end
-    end
-
-    for i = #items + 1, #entry.rows do
-        entry.rows[i]:Hide()
-        entry.rows[i]:SetAlpha(1)
-    end
-
-    entry.body:SetHeight(#items * ROW_HEIGHT)
 end
 
 local function Refresh(animate)
@@ -1217,7 +1145,6 @@ local function Refresh(animate)
         G.GetSelectedClass(), G.GetSelectedSpec(), selectedSource, selectedKeystoneContext
     )
 
-    sourceDropdown:SetText(G.L(selectedSource == "keystoneloot" and "KeystoneLoot" or "Wowhead"))
     sourceDropdown:SetupMenu(function(_, root)
         root:CreateRadio("Wowhead", function() return selectedSource == "wowhead" end, function()
             selectedSource = "wowhead"
@@ -1236,7 +1163,7 @@ local function Refresh(animate)
                 root:CreateDivider()
                 root:CreateTitle(G.L("KeystoneLoot-Kontext"))
                 for _, list in ipairs(data.lists) do
-                    root:CreateRadio(list.label, function() return context == list.label end, function()
+                    root:CreateRadio(list.label == "Overall" and G.L("Gesamt") or list.label, function() return context == list.label end, function()
                         selectedKeystoneContext = list.label
                         SaveEnhancementsView()
                         Refresh(true)
@@ -1245,14 +1172,10 @@ local function Refresh(animate)
             end
         end
     end)
-    if selectedSource == "keystoneloot" then
-        sourceHint:SetText(G.GetGemSourceHint(context, fallback))
-    else
-        sourceHint:SetText(G.L("VZ, Sockel, Fläschchen, Essen und Tränke: Wowhead"))
-    end
+    updateSource(selectedSource, G.GetSelectedClass(), G.GetSelectedSpec(), context, fallback)
 
     for _, entry in ipairs(sections) do
-        RefreshSection(entry, specData, animate)
+        G.UI.FillEnhancementRows(entry, specData, ShowCopyPopup, "Klicken → Name öffnen, danach Strg+C drücken.", animate)
     end
 
     Layout()

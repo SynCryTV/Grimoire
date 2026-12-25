@@ -120,8 +120,10 @@ end
 G.IsDungeonTeleportKnown = IsTeleportKnown
 G.IsDungeonTeleportsEnabled = IsFeatureEnabled
 
-local function GetCooldownText(spellID)
-    if not spellID or not C_Spell or not C_Spell.GetSpellCooldown then
+-- Einheitlicher Status in der M+-Übersicht und im Gruppensucher-Hinweis.
+-- nil = unbekannt (u. a. im Kampf), 0 = bereit, sonst verbleibende Sekunden.
+function G.GetDungeonTeleportCooldown(spellID)
+    if InCombatLockdown() or not spellID or not C_Spell or not C_Spell.GetSpellCooldown then
         return nil
     end
 
@@ -138,15 +140,10 @@ local function GetCooldownText(spellID)
 
     -- Kein echter Cooldown bzw. nur globaler Cooldown.
     if startTime <= 0 or duration <= 1.5 then
-        return "Bereit"
+        return 0
     end
 
-    local remaining = startTime + duration - GetTime()
-    if remaining <= 0 then
-        return "Bereit"
-    end
-
-    return SecondsToTime(math.ceil(remaining))
+    return math.max(0, math.ceil(startTime + duration - GetTime()))
 end
 
 local tooltipGeneration = 0
@@ -184,17 +181,16 @@ local function AppendTeleportStatus(parent, button)
         return
     end
 
-    local cooldown = GetCooldownText(button.spellID)
+    local cooldown = G.GetDungeonTeleportCooldown(button.spellID)
 
     if not cooldown then return end
-    if cooldown == "Bereit" then
+    if cooldown == 0 then
         GameTooltip:AddLine(G.L(
             READY or "Bereit"),
             0.20, 1.0, 0.20
         )
     else
-        GameTooltip:AddLine(G.L(
-            cooldown),
+        GameTooltip:AddLine(G.L("Abklingzeit") .. " · " .. SecondsToTime(cooldown),
             1.0, 0.82, 0.0
         )
     end
@@ -231,7 +227,7 @@ local function StartTooltipUpdates(parent, button)
     RefreshDungeonTooltip(parent, button, true)
 
     local function Tick()
-        if generation ~= tooltipGeneration then return end
+        if generation ~= tooltipGeneration or InCombatLockdown() then return end
 
         -- Overlay oder Originalicon darf der aktuell gehoverte Frame sein.
         local hovering =
@@ -316,15 +312,15 @@ local function CreateOverlay(dungeonIcon)
     end)
 
     -- Wenn der Teleport nicht erlernt ist, bleibt die Secure Action leer.
-    button:SetScript("PostClick", function(self)
-        if not IsFeatureEnabled() then return end
+    button:SetScript("PostClick", function(self, _, down)
+        if down or not IsFeatureEnabled() then return end
 
         self.spellKnown = IsTeleportKnown(self.spellID)
 
         if self.spellID and not self.spellKnown then
             if UIErrorsFrame and UIErrorsFrame.AddMessage then
                 UIErrorsFrame:AddMessage(
-                    SPELL_FAILED_NOT_KNOWN or "Zauber nicht erlernt",
+                    SPELL_FAILED_NOT_KNOWN or G.L("Zauber nicht erlernt"),
                     1.0, 0.20, 0.20,
                     1.0
                 )
@@ -377,17 +373,11 @@ local function InitializeChallengesUI()
         controller.challengeUpdateHooked = true
 
         hooksecurefunc(ChallengesFrame, "Update", function()
-            C_Timer.After(0, function()
-                if not InCombatLockdown() then
-                    RefreshButtons()
-                else
-                    pendingRefresh = true
-                end
-            end)
+            C_Timer.After(0, G.RefreshDungeonTeleportButtons)
         end)
     end
 
-    C_Timer.After(0, RefreshButtons)
+    C_Timer.After(0, G.RefreshDungeonTeleportButtons)
 end
 
 controller:RegisterEvent("ADDON_LOADED")

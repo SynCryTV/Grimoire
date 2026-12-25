@@ -1,69 +1,98 @@
 local ADDON_NAME, G = ...
 
 local panel = CreateFrame("Frame", "GrimoirePanel", CharacterFrame, "BackdropTemplate")
-panel:SetBackdrop({
-    bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-    tile = true, tileSize = 32, edgeSize = 32,
-    insets = { left = 11, right = 12, top = 12, bottom = 11 },
-})
-panel:SetHeight(500) -- Startwert, bevor der erste Tab-Inhalt sein Layout meldet (siehe G.SetPanelContentHeight)
+panel:SetSize(G.PANEL_WIDTH_DEFAULT, 500)
+panel:SetClampedToScreen(true)
+panel:SetClampRectInsets(-4, 4, 8, -8)
+panel:EnableMouse(true)
 panel:Hide()
 G.panel = panel
+G.Skin(panel, "panel")
+G.ScaleWithUI(panel)
+local chapter = G.CreateBanner(panel, "Ratgeber")
+G.BookClose(panel, function() G.ClosePanel() end)
 
--- Fixer "Chrome"-Anteil der Panel-Höhe, der nicht zum eigentlichen
--- Tab-Inhalt gehört: Padding oben (16) + Selector-Bar (28) + Abstand
--- zwischen Selector-Bar und Tab-Inhalt (20) + Padding unten (16).
--- Muss in Sync mit Selector.lua (selectorBar-Höhe/-Position) und den
--- jeweiligen Content-Tabs (Abstand zum Tab-Inhalt) gehalten werden.
-local CONTENT_CHROME_HEIGHT = 16 + 28 + 20 + 16
-local PANEL_HEIGHT_MIN = 300
+-- The selector and tabs stay fixed. Only the current page can scroll.
+local scroll = CreateFrame("ScrollFrame", "GrimoirePageScroll", panel)
+local content = CreateFrame("Frame", nil, scroll)
+content:SetSize(G.PAGE_WIDTH, 1)
+scroll:SetScrollChild(content)
+G.content = content
+G.ResetPageScroll = G.SmoothScroll(scroll, content)
 
--- Wird von den Tabs (aktuell Guide.lua) nach jedem Layout-Durchlauf mit der
--- tatsächlich benötigten Inhaltshöhe aufgerufen -- das Panel wächst/schrumpft
--- dann automatisch mit, statt den Inhalt auf eine feste Höhe zu quetschen
--- oder abzuschneiden. Nach unten hin durch PANEL_HEIGHT_MIN, nach oben hin
--- durch den verfügbaren Bildschirmplatz begrenzt (rein als Sicherheitsnetz
--- gegen ein Panel, das über den Bildschirmrand hinauswächst).
-function G.SetPanelContentHeight(contentHeight)
-    local total = CONTENT_CHROME_HEIGHT + (contentHeight or 0)
-    total = math.max(total, PANEL_HEIGHT_MIN)
-    local maxHeight = (UIParent and UIParent:GetHeight() or 1000) - 100
-    total = math.min(total, maxHeight)
-
-    if panel:IsShown() and G.SoftHeight then
-        G.SoftHeight(panel, total, 0.22)
-    else
-        panel:SetHeight(total)
-    end
+local top, bottom = G.PAGE_TOP, G.PAGE_BOTTOM
+local pageHeight, viewportCallbacks = 1, {}
+function G.RegisterOnViewportChanged(callback)
+    viewportCallbacks[#viewportCallbacks + 1] = callback
 end
 
-local function ApplyPanelWidth(animated)
-    local width = (G.db and G.db.panelWidth) or G.PANEL_WIDTH_DEFAULT
-    if type(width) ~= "number" or width < G.PANEL_WIDTH_MIN or width > G.PANEL_WIDTH_MAX then
-        width = G.PANEL_WIDTH_DEFAULT
-    end
-    if animated and panel:IsShown() and G.SoftWidth then
-        G.SoftWidth(panel, width, 0.24)
-    else
-        panel:SetWidth(width)
-    end
+function G.MaxContentHeight()
+    local scale = panel:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local available = (UIParent:GetHeight() - 24) / scale
+    return math.max(100, math.floor(available - top - bottom))
 end
-G.ApplyPanelWidth = ApplyPanelWidth
 
 local function PositionPanel()
     panel:ClearAllPoints()
-    panel:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 2, 0)
+    local uiScale = UIParent:GetEffectiveScale()
+    local ratio = panel:GetEffectiveScale() / uiScale
+    local relative = CharacterFrame:GetEffectiveScale() / uiScale
+    local right = CharacterFrame:GetRight()
+    local left = CharacterFrame:GetLeft()
+    local required = (panel:GetWidth() + 6) * ratio + 12
+    if not right or (right >= 0 and UIParent:GetWidth() - right * relative >= required) then
+        panel:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 6, 0)
+    elseif left and left * relative >= required and left * relative <= UIParent:GetWidth() then
+        panel:SetPoint("TOPRIGHT", CharacterFrame, "TOPLEFT", -6, 0)
+    else
+        -- Narrow windows may have no space alongside the character pane.
+        -- Keep the navigation and the close button inside the viewport.
+        panel:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -12 / ratio, -12 / ratio)
+    end
 end
 G.PositionPanel = PositionPanel
+
+function G.SetPageHeader(label, settings)
+    chapter:SetText(G.L(label))
+    G.Reveal(chapter, .38, .20)
+    G.selectorBar:SetShown(not settings)
+    top = settings and 132 or G.PAGE_TOP
+    scroll:ClearAllPoints()
+    scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", G.PAGE_LEFT, -top)
+    scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -G.PAGE_RIGHT, bottom)
+    G.ResetPageScroll()
+end
+
+local function Resize(animated)
+    local limit = G.MaxContentHeight()
+    local height = top + bottom + math.min(limit, math.max(174, pageHeight))
+    if animated and panel:IsShown() then
+        G.SoftHeight(panel, height, .19)
+    else
+        G.StopHeight(panel)
+        panel:SetHeight(height)
+    end
+end
+
+function G.SetPanelContentHeight(height, folding)
+    pageHeight = math.max(1, math.ceil(height or 1))
+    content:SetHeight(pageHeight)
+    Resize(not folding)
+end
+
+function G.RefreshViewport()
+    for _, callback in ipairs(viewportCallbacks) do callback() end
+    Resize(false)
+end
 
 -- Panel öffnet sich NICHT automatisch mit dem Charakterfenster -- dafür gibt
 -- es einen kleinen Umschalt-Knopf direkt am Charakterfenster (wirkt weniger
 -- überladen als ein sofortiges Auto-Öffnen). Schließt sich aber weiterhin
 -- automatisch mit, wenn das Charakterfenster zugeht.
 CharacterFrame:HookScript("OnHide", function()
+    G.StopFade(panel)
     panel:Hide()
-    panel:SetAlpha(1)
+    panel:SetAlpha(G.GetWindowAlpha(panel))
 end)
 
 local toggleButton = CreateFrame("Button", "GrimoireToggleButton", CharacterFrame)
@@ -83,24 +112,26 @@ local toggleGlow = toggleButton:CreateTexture(nil, "OVERLAY", nil, 7)
 toggleGlow:SetSize(44, 44)
 toggleGlow:SetPoint("CENTER")
 toggleGlow:SetAtlas("bags-glow-flash")
-toggleGlow:SetVertexColor(0.15, 0.82, 1.0, 1.0)
+G.Tint(toggleGlow, "edge")
 toggleGlow:SetBlendMode("ADD")
 
 local toggleSparkle = toggleButton:CreateTexture(nil, "OVERLAY", nil, 6)
 toggleSparkle:SetSize(34, 34)
 toggleSparkle:SetPoint("CENTER")
 toggleSparkle:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-toggleSparkle:SetVertexColor(1.0, 0.68, 0.12, 0.9)
+G.Tint(toggleSparkle, "accent", .9)
 toggleSparkle:SetBlendMode("ADD")
 
 local toggleGlowPulse = toggleGlow:CreateAnimationGroup()
 toggleGlowPulse:SetLooping("REPEAT")
 local toggleGlowFadeIn = toggleGlowPulse:CreateAnimation("Alpha")
-toggleGlowFadeIn:SetFromAlpha(0.28)
+toggleGlowFadeIn:SetOrder(1)
+toggleGlowFadeIn:SetFromAlpha(0.18)
 toggleGlowFadeIn:SetToAlpha(0.85)
 toggleGlowFadeIn:SetDuration(1.1)
 toggleGlowFadeIn:SetSmoothing("IN_OUT")
 local toggleGlowFadeOut = toggleGlowPulse:CreateAnimation("Alpha")
+toggleGlowFadeOut:SetOrder(2)
 toggleGlowFadeOut:SetFromAlpha(0.85)
 toggleGlowFadeOut:SetToAlpha(0.18)
 toggleGlowFadeOut:SetDuration(1.3)
@@ -110,11 +141,13 @@ toggleGlowPulse:Play()
 local toggleSparklePulse = toggleSparkle:CreateAnimationGroup()
 toggleSparklePulse:SetLooping("REPEAT")
 local toggleSparkleFadeIn = toggleSparklePulse:CreateAnimation("Alpha")
+toggleSparkleFadeIn:SetOrder(1)
 toggleSparkleFadeIn:SetFromAlpha(0.12)
 toggleSparkleFadeIn:SetToAlpha(0.9)
 toggleSparkleFadeIn:SetDuration(0.42)
 toggleSparkleFadeIn:SetSmoothing("OUT")
 local toggleSparkleFadeOut = toggleSparklePulse:CreateAnimation("Alpha")
+toggleSparkleFadeOut:SetOrder(2)
 toggleSparkleFadeOut:SetFromAlpha(0.9)
 toggleSparkleFadeOut:SetToAlpha(0.12)
 toggleSparkleFadeOut:SetDuration(1.65)
@@ -184,7 +217,8 @@ function G.OpenPanel()
         G.ResetSelectionToOwnSpec()
     end
 
-    PositionPanel()
+    G.RefreshTheme()
+    G.ResetPageScroll()
 
     if G.SoftShow then
         G.SoftShow(panel, 0.20)
@@ -192,6 +226,11 @@ function G.OpenPanel()
         panel:Show()
     end
 end
+
+panel:HookScript("OnShow", function()
+    PositionPanel()
+    G.RefreshViewport()
+end)
 
 function G.ClosePanel()
     if G.SoftHide then
@@ -202,7 +241,7 @@ function G.ClosePanel()
 end
 
 function G.TogglePanel()
-    if panel:IsShown() then
+    if panel:IsShown() and not G.IsFadingOut(panel) then
         G.ClosePanel()
     else
         G.OpenPanel()
@@ -211,6 +250,5 @@ end
 
 -- Meldet sich bei Init.lua an, sobald die SavedVariables geladen sind.
 G.RegisterOnDatabaseReady(function()
-    ApplyPanelWidth()
     G.RefreshToggleButtonHighlights()
 end)

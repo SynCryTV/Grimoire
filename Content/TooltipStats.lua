@@ -84,8 +84,7 @@ local function AppendRankToLine(fontString, statKey, rank)
     local after = text:sub(wordEnd + 1)
     if after:find("^ |cff%x%x%x%x%x%x#%d+|r") then return end
 
-    local color = G.RANK_COLORS[rank] or G.RANK_COLORS[5]
-    local hexColor = string.format("%02x%02x%02x", color[1] * 255, color[2] * 255, color[3] * 255)
+    local hexColor = G.StatRankColorHex(rank)
     fontString:SetText(text:sub(1, wordEnd) .. " |cff" .. hexColor .. "#" .. rank .. "|r" .. after)
 end
 

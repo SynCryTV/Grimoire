@@ -1,86 +1,91 @@
 local ADDON_NAME, G = ...
 
 local TAB_DEFS = {
-    { key = "guide",        label = "Guide",        icon = "Interface\\Icons\\INV_Misc_Book_09" },
-    { key = "bisGear",      label = "BiS-Gear",     icon = "Interface\\Icons\\INV_Chest_Plate04" },
-    { key = "trinkets",     label = "Trinkets",     icon = "Interface\\Icons\\INV_Jewelry_Talisman_04" },
-    { key = "enhancements", label = "Enhancements", icon = "Interface\\Icons\\Trade_Engraving" },
+    { key = "guide", label = "Ratgeber", icon = 1 },
+    { key = "bisGear", label = "Beste Ausrüstung", short = "Ausrüstung", icon = 2 },
+    { key = "trinkets", label = "Schmuckstücke", short = "Schmuck", icon = 3 },
+    { key = "enhancements", label = "Verstärkungen", short = "Veredelung", icon = 4 },
+    { key = "alerts", label = "Alarme", icon = 9 },
+    { key = "settings", label = "Einstellungen", short = "Optionen", icon = 5 },
 }
 
--- Einstellungen sind absichtlich NICHT Teil des oberen Button-Stapels.
--- Der Button sitzt separat rechts unten am Grimoire-Fenster.
-local SETTINGS_DEF = {
-    key = "settings",
-    label = "Einstellungen",
-    icon = "Interface\\Icons\\INV_Misc_Gear_01",
-}
-
-local TAB_WIDTH = 32
-local TAB_HEIGHT = 32
-local TAB_GAP = 4
-
+-- One index below the illustration, always inside the book's gold binding.
 local tabButtons = {}
 local contentFrames = {}
 local activeTabKey = TAB_DEFS[1].key
+local indexBar = CreateFrame("Frame", nil, G.panel)
+indexBar:SetPoint("TOPLEFT", 15, -74)
+indexBar:SetPoint("TOPRIGHT", -15, -74)
+indexBar:SetHeight(47)
+local tabWidth = (G.PANEL_WIDTH_DEFAULT - 30) / #TAB_DEFS
+local rule = indexBar:CreateTexture(nil, "BACKGROUND")
+rule:SetPoint("BOTTOMLEFT")
+rule:SetPoint("BOTTOMRIGHT")
+rule:SetHeight(1)
+rule:SetColorTexture(.67, .49, .24, .56)
 
-local function CreateTabButton(index, def, anchorBottom)
-    local btn = CreateFrame("Button", "GrimoireTab" .. def.key, G.panel, "BackdropTemplate")
-    btn:SetSize(TAB_WIDTH, TAB_HEIGHT)
+local function CreateTabButton(index, def)
+    local btn = CreateFrame("Button", "GrimoireTab" .. def.key, indexBar)
+    btn:SetSize(tabWidth, 47)
+    btn:SetPoint("TOPLEFT", (index - 1) * tabWidth, 0)
+    btn.label = def.label
 
-    if anchorBottom then
-        btn:SetPoint("BOTTOMLEFT", G.panel, "BOTTOMRIGHT", 4, 20)
-    else
-        btn:SetPoint(
-            "TOPLEFT",
-            G.panel,
-            "TOPRIGHT",
-            4,
-            -20 - (index - 1) * (TAB_HEIGHT + TAB_GAP)
-        )
-    end
-    btn:SetBackdrop({
-        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        tile = true, tileSize = 16, edgeSize = 12,
-        insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    btn:SetBackdropColor(0.1, 0.1, 0.1, 0.9)
+    local stripe = btn:CreateTexture(nil, "BORDER")
+    stripe:SetPoint("BOTTOMLEFT", 6, 0)
+    stripe:SetPoint("BOTTOMRIGHT", -6, 0)
+    stripe:SetHeight(2)
+    stripe:SetColorTexture(.76, .56, .31)
+    btn.stripe = stripe
+    local gem = btn:CreateTexture(nil, "OVERLAY")
+    gem:SetTexture("Interface\\AddOns\\Grimoire\\Core\\UI\\Binding")
+    gem:SetTexCoord(.006,.079,.006,.079)
+    gem:SetSize(10,10)
+    gem:SetPoint("CENTER", stripe, "CENTER")
+    btn.gem = gem
 
     local icon = btn:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", 4, -4)
-    icon:SetPoint("BOTTOMRIGHT", -4, 4)
-    icon:SetTexture(def.icon)
+    icon:SetPoint("TOP", 0,-1)
+    icon:SetSize(25,25)
+    G.SetSigil(icon, def.icon)
+    icon:SetBlendMode("ADD")
+    icon:SetVertexColor(.76,.71,.64)
     btn.icon = icon
+    local caption = G.Label(btn, "GameFontHighlightSmall", 12)
+    caption:SetPoint("BOTTOM", 0,7)
+    caption:SetText(G.L(def.short or def.label))
+    btn.caption = caption
 
-    btn:SetScript("OnClick", function() G.SetActiveTab(def.key) end)
+    btn:SetScript("OnClick", function()
+        if activeTabKey == def.key then G.ResetPageScroll() else G.SetActiveTab(def.key) end
+    end)
     btn:SetScript("OnEnter", function(self)
-        self.icon:SetDesaturated(false)
-        self.icon:SetVertexColor(1, 1, 1)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(G.L(def.label))
         GameTooltip:Show()
     end)
-    btn:SetScript("OnLeave", function(self)
-        if activeTabKey ~= def.key then
-            self.icon:SetDesaturated(true)
-            self.icon:SetVertexColor(0.7, 0.7, 0.7)
-        end
-        GameTooltip:Hide()
-    end)
-
+    btn:SetScript("OnLeave", GameTooltip_Hide)
+    local shine = btn:CreateTexture(nil,"BORDER")
+    shine:SetAllPoints()
+    shine:SetColorTexture(1,.79,.44)
+    G.SoftHighlight(btn, shine, 0, .07)
     return btn
 end
 
 local function RefreshTabHighlight()
     for key, btn in pairs(tabButtons) do
-        if key == activeTabKey then
-            btn:SetBackdropColor(0.25, 0.25, 0.25, 1)
-            btn.icon:SetDesaturated(false)
-            btn.icon:SetVertexColor(1, 1, 1)
+        local selected = key == activeTabKey
+        btn.gem:SetShown(selected)
+        btn.stripe:SetShown(selected)
+        btn.icon:SetDesaturated(not selected)
+        if selected then
+            btn.caption:SetTextColor(.92,.78,.54)
         else
-            btn:SetBackdropColor(0.1, 0.1, 0.1, 0.9)
-            btn.icon:SetDesaturated(true)
-            btn.icon:SetVertexColor(0.7, 0.7, 0.7)
+            btn.caption:SetTextColor(.76,.75,.73)
+        end
+        if G.panel:IsVisible() then
+            G.SoftAlpha(btn.icon, selected and 1 or .73, .16)
+        else
+            btn.icon:SetAlpha(selected and 1 or .73)
         end
     end
 end
@@ -105,7 +110,9 @@ end
 
 function G.SetActiveTab(tabKey)
     if not tabButtons[tabKey] then return end
+    local switched = activeTabKey ~= tabKey
     activeTabKey = tabKey
+    G.SetPageHeader(tabButtons[tabKey].label, tabKey == "settings" or tabKey == "alerts")
     for key, frame in pairs(contentFrames) do
         frame:SetShown(key == tabKey)
     end
@@ -113,6 +120,7 @@ function G.SetActiveTab(tabKey)
     for _, callback in ipairs(activeTabChangedCallbacks) do
         callback(tabKey)
     end
+    if switched then G.Reveal(G.content, .36, .19) end
 end
 
 function G.GetActiveTab()
@@ -120,10 +128,7 @@ function G.GetActiveTab()
 end
 
 for index, def in ipairs(TAB_DEFS) do
-    tabButtons[def.key] = CreateTabButton(index, def, false)
+    tabButtons[def.key] = CreateTabButton(index, def)
 end
-
--- Separater Einstellungsbutton unten rechts.
-tabButtons[SETTINGS_DEF.key] = CreateTabButton(0, SETTINGS_DEF, true)
 
 RefreshTabHighlight()

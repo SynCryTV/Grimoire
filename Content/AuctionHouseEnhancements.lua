@@ -18,9 +18,7 @@ local CLASS_ORDER = {
     "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR",
 }
 
-local ROW_HEIGHT = 28
-local ICON_SIZE = 20
-local SECTION_GAP = 7
+local SECTION_GAP = 6
 
 local selectedClass
 local selectedSpec
@@ -108,11 +106,11 @@ local function SearchAuctionHouseByName(name)
 
     local searchBar = GetAuctionSearchBar()
     if not searchBar then
-        return false, "AH-Suchfeld wurde nicht gefunden."
+        return false, "Kein Suchfeld im Auktionshaus gefunden."
     end
 
     if not SetAuctionSearchText(searchBar, name) then
-        return false, "Itemname konnte nicht ins AH-Suchfeld gesetzt werden."
+        return false, "Auktionshaus-Suche fehlgeschlagen."
     end
 
     if StartAuctionSearch(searchBar) then
@@ -127,110 +125,10 @@ end
 -- Blizzard-AH Favoriten + Auctionator-Sektionsbuttons
 -- ============================================================================
 
-local function CanUseAuctionFavorites()
-    return C_AuctionHouse
-        and C_AuctionHouse.SetFavoriteItem
-        and C_AuctionHouse.MakeItemKey
-        and C_AuctionHouse.FavoritesAreAvailable
-        and C_AuctionHouse.FavoritesAreAvailable()
-end
-
-local function SetFavoriteByItemID(itemID)
-    if not itemID or not CanUseAuctionFavorites() then
-        return false, "unavailable"
-    end
-
-    local itemKey = C_AuctionHouse.MakeItemKey(itemID)
-    if not itemKey then
-        return false, "nokey"
-    end
-
-    if C_AuctionHouse.IsFavoriteItem and C_AuctionHouse.IsFavoriteItem(itemKey) then
-        return true, "already"
-    end
-
-    if C_AuctionHouse.HasMaxFavorites and C_AuctionHouse.HasMaxFavorites() then
-        return false, "max"
-    end
-
-    local ok = pcall(C_AuctionHouse.SetFavoriteItem, itemKey, true)
-    if ok then
-        return true, "added"
-    end
-
-    return false, "failed"
-end
-
-
-local function IsFavoriteByItemID(itemID)
-    if not itemID
-        or not C_AuctionHouse
-        or not C_AuctionHouse.MakeItemKey
-        or not C_AuctionHouse.IsFavoriteItem
-    then
-        return false
-    end
-
-    local itemKey = C_AuctionHouse.MakeItemKey(itemID)
-    if not itemKey then
-        return false
-    end
-
-    local ok, isFavorite = pcall(C_AuctionHouse.IsFavoriteItem, itemKey)
-    return ok and isFavorite == true
-end
-
-local function AreAllEntriesFavorited(entries)
-    if not entries or #entries == 0 then
-        return false
-    end
-
-    local foundAny = false
-
-    for _, entry in ipairs(entries) do
-        local itemID = entry.item and entry.item.itemId
-
-        if itemID then
-            foundAny = true
-
-            if not IsFavoriteByItemID(itemID) then
-                return false
-            end
-        end
-    end
-
-    return foundAny
-end
-
-local function UpdateFavoriteButtonVisual(entry)
-    if not entry or not entry.favoriteButton then
-        return
-    end
-
-    local allFavorited = AreAllEntriesFavorited(entry.currentEntries)
-
-    if entry.favoriteNormal then
-        entry.favoriteNormal:SetAtlas(
-            allFavorited
-                and "auctionhouse-icon-favorite"
-                or "auctionhouse-icon-favorite-off",
-            false
-        )
-    end
-
-    if entry.favoriteHighlight then
-        entry.favoriteHighlight:SetAtlas("auctionhouse-icon-favorite", false)
-        entry.favoriteHighlight:SetAlpha(allFavorited and 0.20 or 0.45)
-    end
-
-    entry.favoriteButton.isFullyFavorited = allFavorited
-end
-
 local function UpdateAllFavoriteButtonVisuals()
-    for _, entry in ipairs(sections) do
-        UpdateFavoriteButtonVisual(entry)
-    end
+    for _, entry in ipairs(sections) do G.UI.UpdateFavorite(entry) end
 end
+AH.UpdateFavorites = UpdateAllFavoriteButtonVisuals
 
 local function RefreshAuctionHouse()
     if not AuctionHouseFrame or not AuctionHouseFrame:IsShown() then
@@ -293,35 +191,6 @@ local function RefreshAuctionHouse()
     end)
 end
 
-local function FavoriteEntries(entries)
-    if not entries or #entries == 0 then
-        return 0, 0, 0
-    end
-
-    local added, already, failed = 0, 0, 0
-
-    for _, entry in ipairs(entries) do
-        local itemID = entry.item and entry.item.itemId
-        if itemID then
-            local ok, reason = SetFavoriteByItemID(itemID)
-
-            if ok and reason == "added" then
-                added = added + 1
-            elseif ok and reason == "already" then
-                already = already + 1
-            elseif reason == "max" then
-                failed = failed + 1
-                break
-            else
-                failed = failed + 1
-            end
-        end
-    end
-
-    RefreshAuctionHouse()
-    return added, already, failed
-end
-
 local function BuildLocalizedAuctionatorItems(entries, callback)
     local itemIDs = {}
     local items = {}
@@ -368,19 +237,19 @@ local function SendEntriesToAuctionator(sectionTitle, entries, notify)
         or not Auctionator.Shopping
         or not Auctionator.Shopping.ListManager
     then
-        if notify then notify("Auctionator ist nicht geladen.") end
+        if notify then notify("Auctionator ist nicht geladen.", "warning") end
         return
     end
 
     if not entries or #entries == 0 then
-        if notify then notify("Keine Items in diesem Abschnitt.") end
+        if notify then notify("Keine Items in diesem Abschnitt.", "warning") end
         return
     end
 
     local listName = G.BuildAuctionatorListName(selectedClass, selectedSpec, sectionTitle)
     BuildLocalizedAuctionatorItems(entries, function(items)
         if #items == 0 then
-            if notify then notify("Itemnamen konnten nicht geladen werden.") end
+            if notify then notify("Itemnamen konnten nicht geladen werden.", "warning") end
             return
         end
 
@@ -392,7 +261,7 @@ local function SendEntriesToAuctionator(sectionTitle, entries, notify)
 
         local list = manager:GetByName(listName)
         if not list then
-            if notify then notify("Auctionator-Liste konnte nicht erstellt werden.") end
+            if notify then notify("Auctionator-Liste konnte nicht erstellt werden.", "warning") end
             return
         end
 
@@ -400,7 +269,7 @@ local function SendEntriesToAuctionator(sectionTitle, entries, notify)
         list:AppendItems(items)
 
         if notify then
-            notify(string.format("%d Items → Auctionator", #items))
+            notify(string.format(G.L("%d Items → Auctionator-Liste"), #items))
         end
     end)
 end
@@ -410,169 +279,61 @@ end
 -- ============================================================================
 
 local panel = CreateFrame("Frame", "GrimoireAuctionHouseEnhancementsFrame", UIParent, "BackdropTemplate")
-panel:SetSize(440, 520)
+panel:SetSize(440, 560)
 panel:SetFrameStrata("DIALOG")
 panel:SetFrameLevel(500)
 panel:SetClampedToScreen(true)
+-- Leave room for the gap and a two-line search or favourites notice.
+panel.grimoireNoticeSpace = 64
+panel:SetClampRectInsets(0, 0, 0, -panel.grimoireNoticeSpace)
 panel:SetMovable(true)
 panel:EnableMouse(true)
 panel:RegisterForDrag("LeftButton")
 panel:SetScript("OnDragStart", panel.StartMoving)
 panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
-panel:SetBackdrop({
-    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true,
-    tileSize = 16,
-    edgeSize = 12,
-    insets = { left = 4, right = 4, top = 4, bottom = 4 },
-})
-panel:SetBackdropColor(0.035, 0.035, 0.035, 0.98)
-panel:SetBackdropBorderColor(0.38, 0.38, 0.38, 1)
+G.Skin(panel, "panel")
+G.ScaleWithUI(panel)
+G.CreateBanner(panel, "Auktionshaus")
 panel:Hide()
 AH.panel = panel
 
-local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-title:SetPoint("TOPLEFT", 14, -12)
-title:SetText(G.L("Grimoire – Auktionshaus"))
-
-local subtitle = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
-subtitle:SetText(G.L("Enhancements aller Klassen • Item anklicken = direkt suchen"))
-
-local closeButton = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
-closeButton:SetPoint("TOPRIGHT", 1, 1)
+G.BookClose(panel)
 
 local classDropdown = CreateFrame("DropdownButton", "GrimoireAHClassDropdown", panel, "WowStyle1DropdownTemplate")
-classDropdown:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -58)
-classDropdown:SetSize(190, 24)
+G.Dropdown(classDropdown)
+classDropdown:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -82)
+classDropdown:SetSize(168, 24)
 
 local specDropdown = CreateFrame("DropdownButton", "GrimoireAHSpecDropdown", panel, "WowStyle1DropdownTemplate")
+G.Dropdown(specDropdown)
 specDropdown:SetPoint("LEFT", classDropdown, "RIGHT", 8, 0)
-specDropdown:SetSize(190, 24)
+specDropdown:SetPoint("RIGHT", panel, "RIGHT", -32, 0)
+specDropdown:SetHeight(24)
 
 -- KeystoneLoot liefert die empfohlenen Edelsteine. Kaufbare VZ-Items und
 -- Verbrauchsgüter werden weiterhin korrekt aus Wowhead bezogen.
 local sourceDropdown = CreateFrame("DropdownButton", "GrimoireAHSourceDropdown", panel, "WowStyle1DropdownTemplate")
+G.Dropdown(sourceDropdown)
 sourceDropdown:SetPoint("TOPLEFT", classDropdown, "BOTTOMLEFT", 0, -5)
-sourceDropdown:SetSize(190, 24)
+sourceDropdown:SetSize(168, 24)
 
-local sourceHint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-sourceHint:SetPoint("LEFT", sourceDropdown, "RIGHT", 8, 0)
-sourceHint:SetPoint("RIGHT", panel, "RIGHT", -14, 0)
-sourceHint:SetJustifyH("LEFT")
+local filterArea = CreateFrame("Frame", nil, panel)
+filterArea:SetPoint("TOPLEFT", 16, -110)
+filterArea:SetPoint("BOTTOMRIGHT", panel, "TOPRIGHT", -32, -138)
+local updateSource = G.UI.SourceNote(filterArea, sourceDropdown)
 
-local scrollFrame = CreateFrame("ScrollFrame", "GrimoireAHEnhancementsScrollFrame", panel, "UIPanelScrollFrameTemplate")
+local scrollFrame = CreateFrame("ScrollFrame", "GrimoireAHEnhancementsScrollFrame", panel)
 scrollFrame:SetPoint("TOPLEFT", sourceDropdown, "BOTTOMLEFT", 0, -12)
-scrollFrame:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -30, 14)
+scrollFrame:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -32, 16)
 
 local content = CreateFrame("Frame", nil, scrollFrame)
-content:SetSize(382, 1)
+content:SetSize(392, 1)
 scrollFrame:SetScrollChild(content)
 
--- Weiches Scrollen wie in der Trinketliste: Mausradbewegungen werden
--- sanft ausgerollt, der normale Blizzard-Scrollbalken bleibt voll nutzbar.
-scrollFrame:EnableMouseWheel(true)
-local ahScrollTarget = 0
-local ahScrollCurrent = 0
-local ahScrollRunning = false
-local AH_SCROLL_STEP = 78
-local AH_SCROLL_SPEED = 13
+local ResetScroll = G.SmoothScroll(scrollFrame, content)
 
-local function GetAHMaxScroll()
-    return math.max(0, (content:GetHeight() or 0) - (scrollFrame:GetHeight() or 0))
-end
-
-local function StartAHSoftScroll()
-    if ahScrollRunning then return end
-    ahScrollRunning = true
-
-    scrollFrame:SetScript("OnUpdate", function(self, elapsed)
-        local maxScroll = GetAHMaxScroll()
-        ahScrollTarget = math.max(0, math.min(maxScroll, ahScrollTarget))
-
-        local difference = ahScrollTarget - ahScrollCurrent
-        if math.abs(difference) < 0.35 then
-            ahScrollCurrent = ahScrollTarget
-            self:SetVerticalScroll(ahScrollCurrent)
-            self:SetScript("OnUpdate", nil)
-            ahScrollRunning = false
-            return
-        end
-
-        local factor = 1 - math.exp(-AH_SCROLL_SPEED * elapsed)
-        ahScrollCurrent = ahScrollCurrent + difference * factor
-        self:SetVerticalScroll(ahScrollCurrent)
-    end)
-end
-
-scrollFrame:SetScript("OnMouseWheel", function(self, delta)
-    if not ahScrollRunning then
-        ahScrollCurrent = self:GetVerticalScroll() or 0
-        ahScrollTarget = ahScrollCurrent
-    end
-    ahScrollTarget = math.max(0, math.min(
-        GetAHMaxScroll(),
-        ahScrollTarget - (delta * AH_SCROLL_STEP)
-    ))
-    StartAHSoftScroll()
-end)
-
-if scrollFrame.ScrollBar then
-    scrollFrame.ScrollBar:HookScript("OnValueChanged", function(_, value)
-        if not ahScrollRunning then
-            ahScrollCurrent = value or 0
-            ahScrollTarget = ahScrollCurrent
-        end
-    end)
-end
-
-local toast = CreateFrame("Frame", nil, panel, "BackdropTemplate")
-toast:SetSize(320, 34)
-toast:SetPoint("BOTTOM", panel, "BOTTOM", 0, 18)
-toast:SetFrameStrata("TOOLTIP")
-toast:SetFrameLevel(panel:GetFrameLevel() + 50)
-toast:SetBackdrop({
-    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true,
-    tileSize = 16,
-    edgeSize = 10,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
-})
-toast:SetBackdropColor(0.04, 0.04, 0.04, 0.96)
-toast:SetBackdropBorderColor(0.35, 0.35, 0.35, 0.95)
-toast:Hide()
-
-local toastText = toast:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-toastText:SetPoint("CENTER")
-local toastGeneration = 0
-
-local function ShowToast(message)
-    toastGeneration = toastGeneration + 1
-    local generation = toastGeneration
-    toastText:SetText(G.L(message or ""))
-    toast:Show()
-    C_Timer.After(2.0, function()
-        if generation == toastGeneration then
-            toast:Hide()
-        end
-    end)
-end
-
-local function SetItemQuality(fontString, item)
-    local colorOrR, g, b = item:GetItemQualityColor()
-    if type(colorOrR) == "table" then
-        if type(colorOrR.r) == "number" and type(colorOrR.g) == "number" and type(colorOrR.b) == "number" then
-            fontString:SetTextColor(colorOrR.r, colorOrR.g, colorOrR.b)
-            return
-        end
-    elseif type(colorOrR) == "number" and type(g) == "number" and type(b) == "number" then
-        fontString:SetTextColor(colorOrR, g, b)
-        return
-    end
-    fontString:SetTextColor(1, 1, 1)
-end
+local ShowToast = G.UI.MakeNotice(panel)
+AH.Notify = ShowToast
 
 local function SearchItem(itemID, fallbackName)
     if not itemID then return end
@@ -582,72 +343,11 @@ local function SearchItem(itemID, fallbackName)
         local name = item:GetItemName() or fallbackName
         local ok, message = SearchAuctionHouseByName(name)
         if ok then
-            ShowToast(G.L("Suche: " .. (name or "Item")))
+            ShowToast(string.format(G.L("Suche nach %s"), name or "Item"))
         else
-            ShowToast(G.L(message or "AH-Suche fehlgeschlagen."))
+            ShowToast(G.L(message or "Auktionshaus-Suche fehlgeschlagen."), "warning")
         end
     end)
-end
-
-local function CreateRow(parent)
-    local row = CreateFrame("Frame", nil, parent)
-    row:SetHeight(ROW_HEIGHT)
-
-    local iconButton = CreateFrame("Button", nil, row)
-    iconButton:SetSize(ICON_SIZE, ICON_SIZE)
-    iconButton:SetPoint("LEFT", 4, 0)
-
-    local icon = iconButton:CreateTexture(nil, "ARTWORK")
-    icon:SetAllPoints()
-    icon:SetTexture(134400)
-    iconButton.texture = icon
-
-    iconButton:SetScript("OnEnter", function(self)
-        if not self.itemId then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetItemByID(self.itemId)
-        GameTooltip:Show()
-    end)
-    iconButton:SetScript("OnLeave", GameTooltip_Hide)
-
-    local slotText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    slotText:SetPoint("LEFT", iconButton, "RIGHT", 6, 0)
-    slotText:SetWidth(92)
-    slotText:SetJustifyH("LEFT")
-    slotText:SetWordWrap(false)
-    slotText:SetTextColor(0.65, 0.65, 0.65)
-    row.slotText = slotText
-
-    local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    nameText:SetPoint("LEFT", slotText, "RIGHT", 4, 0)
-    nameText:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    nameText:SetJustifyH("LEFT")
-    nameText:SetWordWrap(false)
-    row.nameText = nameText
-
-    local searchButton = CreateFrame("Button", nil, row)
-    searchButton:SetPoint("LEFT", iconButton, "RIGHT", 2, 0)
-    searchButton:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-    searchButton:SetPoint("TOP", row, "TOP")
-    searchButton:SetPoint("BOTTOM", row, "BOTTOM")
-    searchButton:RegisterForClicks("LeftButtonUp")
-
-    searchButton:SetScript("OnEnter", function(self)
-        if not self.itemId then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(G.L("Im Auktionshaus suchen"))
-        GameTooltip:AddLine(G.L("Klicken → Namen einsetzen und Suche starten."), 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
-    end)
-    searchButton:SetScript("OnLeave", GameTooltip_Hide)
-    searchButton:SetScript("OnClick", function(self)
-        SearchItem(self.itemId, self.fallbackName)
-    end)
-
-    row.iconButton = iconButton
-    row.searchButton = searchButton
-    row:Hide()
-    return row
 end
 
 local function CreateSection(def)
@@ -660,42 +360,35 @@ local function CreateSection(def)
     }
 
     local header = CreateFrame("Frame", nil, content, "BackdropTemplate")
-    header:SetHeight(24)
-    header:SetBackdrop({
-        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        tile = true,
-        tileSize = 16,
-        edgeSize = 8,
-        insets = { left = 2, right = 2, top = 2, bottom = 2 },
-    })
-    header:SetBackdropColor(0.10, 0.10, 0.10, 0.92)
-    header:SetBackdropBorderColor(0.28, 0.28, 0.28, 0.9)
+    header:SetHeight(28)
+    G.Skin(header, "header")
 
-    local headerText = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local headerText = G.Label(header, "GameFontNormal")
     headerText:SetPoint("LEFT", 8, 0)
     headerText:SetText(G.L(def.title))
+    G.Tint(headerText, "accent")
+    G.Font(headerText, 16, true)
 
     -- Blizzard-AH Favoriten: ganze Sektion markieren.
     local favoriteButton = CreateFrame("Button", nil, header)
-    favoriteButton:SetSize(18, 18)
+    favoriteButton:SetSize(23, 23)
     favoriteButton:SetPoint("RIGHT", header, "RIGHT", -5, 0)
     favoriteButton:SetFrameLevel(header:GetFrameLevel() + 5)
 
     local favoriteNormal = favoriteButton:CreateTexture(nil, "ARTWORK")
     favoriteNormal:SetPoint("CENTER")
-    favoriteNormal:SetSize(13, 13)
+    favoriteNormal:SetSize(16, 16)
     favoriteNormal:SetAtlas("auctionhouse-icon-favorite-off", false)
 
     local favoriteHighlight = favoriteButton:CreateTexture(nil, "HIGHLIGHT")
     favoriteHighlight:SetPoint("CENTER")
-    favoriteHighlight:SetSize(13, 13)
+    favoriteHighlight:SetSize(16, 16)
     favoriteHighlight:SetAtlas("auctionhouse-icon-favorite", false)
     favoriteHighlight:SetAlpha(0.45)
 
     favoriteButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(G.L("Als Favoriten markieren"))
+        GameTooltip:SetText(G.L(self.isFullyFavorited and "Alle als Favoriten markiert" or "Als Favoriten markieren"))
         GameTooltip:AddLine(G.L(
             "Markiert alle Items dieses Abschnitts als Blizzard-AH-Favoriten."),
             0.8, 0.8, 0.8,
@@ -711,28 +404,12 @@ local function CreateSection(def)
     favoriteButton:SetScript("OnLeave", GameTooltip_Hide)
 
     favoriteButton:SetScript("OnClick", function()
-        local added, already, failed = FavoriteEntries(entry.currentEntries)
-
-        if added > 0 then
-            ShowToast(G.L(string.format("%d Favoriten gesetzt", added)))
-        elseif already > 0 and failed == 0 then
-            ShowToast(G.L(string.format("%d bereits favorisiert", already)))
-        elseif failed > 0 then
-            ShowToast(G.L("Favoriten konnten nicht vollständig gesetzt werden."))
-        end
-
-        -- Blizzard aktualisiert den Favorite-State asynchron.
-        C_Timer.After(0.30, function()
-            UpdateFavoriteButtonVisual(entry)
-        end)
+        G.UI.FavoriteEntries(entry.currentEntries, ShowToast, false)
+        RefreshAuctionHouse()
     end)
 
     -- Auctionator: gleiche Funktion wie im normalen Enhancements-Tab.
-    local auctionButton = CreateFrame("Button", nil, header, "UIPanelButtonTemplate")
-    auctionButton:SetSize(34, 18)
-    auctionButton:SetPoint("RIGHT", favoriteButton, "LEFT", -4, 0)
-    auctionButton:SetText(G.L("AH"))
-    auctionButton:SetFrameLevel(header:GetFrameLevel() + 5)
+    local auctionButton = G.ListButton(header, favoriteButton)
 
     auctionButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -748,10 +425,11 @@ local function CreateSection(def)
     auctionButton:SetScript("OnClick", function()
         SendEntriesToAuctionator(entry.title, entry.currentEntries, ShowToast)
     end)
+    G.ButtonGlow(auctionButton)
 
     entry.favoriteButton = favoriteButton
-    entry.favoriteNormal = favoriteNormal
-    entry.favoriteHighlight = favoriteHighlight
+    favoriteButton.favoriteNormal = favoriteNormal
+    favoriteButton.favoriteHighlight = favoriteHighlight
     entry.auctionButton = auctionButton
 
     local body = CreateFrame("Frame", nil, content)
@@ -759,6 +437,7 @@ local function CreateSection(def)
 
     entry.header = header
     entry.body = body
+    G.UI.WatchEnhancementBags(entry)
     sections[#sections + 1] = entry
 end
 
@@ -767,6 +446,7 @@ for _, def in ipairs(SECTION_DEFS) do
 end
 
 local function RefreshContent()
+    ResetScroll()
     local specData = G.GetEnhancementData(selectedClass, selectedSpec, selectedSource, selectedKeystoneContext)
     local y = 0
 
@@ -774,79 +454,11 @@ local function RefreshContent()
         entry.header:ClearAllPoints()
         entry.header:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
         entry.header:SetPoint("RIGHT", content, "RIGHT", 0, 0)
-        y = y + 26
-
-        local items = entry.collector(specData)
-        entry.currentEntries = items
-
-        if entry.favoriteButton then
-            entry.favoriteButton:SetEnabled(#items > 0)
-            UpdateFavoriteButtonVisual(entry)
-        end
-        if entry.auctionButton then
-            entry.auctionButton:SetEnabled(#items > 0)
-        end
-
+        y = y + entry.header:GetHeight()
         entry.body:ClearAllPoints()
         entry.body:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
         entry.body:SetPoint("RIGHT", content, "RIGHT", 0, 0)
-
-        if #items == 0 then
-            local row = entry.rows[1] or CreateRow(entry.body)
-            entry.rows[1] = row
-            row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", entry.body, "TOPLEFT", 0, 0)
-            row:SetPoint("RIGHT", entry.body, "RIGHT", 0, 0)
-            row.iconButton.itemId = nil
-            row.searchButton.itemId = nil
-            row.searchButton.fallbackName = nil
-            row.iconButton.texture:SetTexture(134400)
-            row.slotText:SetText(G.L(""))
-            row.nameText:SetText(G.L("Keine Daten verfügbar."))
-            row.nameText:SetTextColor(0.55, 0.55, 0.55)
-            row:Show()
-            for i = 2, #entry.rows do entry.rows[i]:Hide() end
-            entry.body:SetHeight(ROW_HEIGHT)
-            y = y + ROW_HEIGHT
-        else
-            for i, itemEntry in ipairs(items) do
-                local row = entry.rows[i] or CreateRow(entry.body)
-                entry.rows[i] = row
-                local itemID = itemEntry.item.itemId
-
-                row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", entry.body, "TOPLEFT", 0, -((i - 1) * ROW_HEIGHT))
-                row:SetPoint("RIGHT", entry.body, "RIGHT", 0, 0)
-
-                row.iconButton.itemId = itemID
-                row.searchButton.itemId = itemID
-                row.searchButton.fallbackName = itemEntry.item.name
-                row.iconButton.texture:SetTexture(134400)
-                row.slotText:SetText(G.L(itemEntry.label or ""))
-                row.nameText:SetText(G.L(itemEntry.item.name or ("Item " .. tostring(itemID))))
-                row.nameText:SetTextColor(1, 1, 1)
-                row:Show()
-
-                local item = Item:CreateFromItemID(itemID)
-                item:ContinueOnItemLoad(function()
-                    if row.iconButton.itemId ~= itemID then return end
-                    row.iconButton.texture:SetTexture(item:GetItemIcon() or 134400)
-                    local localizedName = item:GetItemName() or itemEntry.item.name or ("Item " .. tostring(itemID))
-                    row.nameText:SetText(G.L(localizedName))
-                    row.searchButton.fallbackName = localizedName
-                    SetItemQuality(row.nameText, item)
-                end)
-            end
-
-            for i = #items + 1, #entry.rows do
-                entry.rows[i]:Hide()
-            end
-
-            entry.body:SetHeight(#items * ROW_HEIGHT)
-            y = y + (#items * ROW_HEIGHT)
-        end
-
-        y = y + SECTION_GAP
+        y = y + G.UI.FillEnhancementRows(entry, specData, SearchItem, "Klicken → Namen einsetzen und Suche starten.") + SECTION_GAP
     end
 
     content:SetHeight(math.max(1, y))
@@ -896,17 +508,16 @@ local function RefreshDropdowns()
 
     local className = G.GetClassDisplayName and G.GetClassDisplayName(selectedClass) or selectedClass or "Klasse"
     local classMarkup = G.GetClassIconMarkup and G.GetClassIconMarkup(selectedClass, 16) or ""
-    classDropdown:SetText(G.L(classMarkup .. className))
+    G.SetDropdownText(classDropdown, G.L(classMarkup .. className))
 
     local specName, specIcon
     if G.GetSpecInfo and selectedClass and selectedSpec then
         specName, specIcon = G.GetSpecInfo(selectedClass, selectedSpec)
     end
     local specMarkup = G.GetSpecIconMarkup and G.GetSpecIconMarkup(specIcon, 16) or ""
-    specDropdown:SetText(G.L(specMarkup .. (specName or selectedSpec or "Spec")))
+    G.SetDropdownText(specDropdown, G.L(specMarkup .. (specName or selectedSpec or "Spec")))
 
     local _, context, fallback = G.GetEnhancementData(selectedClass, selectedSpec, selectedSource, selectedKeystoneContext)
-    sourceDropdown:SetText(G.L(selectedSource == "keystoneloot" and "KeystoneLoot" or "Wowhead"))
     sourceDropdown:SetupMenu(function(_, rootDescription)
         rootDescription:CreateRadio("Wowhead", function() return selectedSource == "wowhead" end, function()
             selectedSource = "wowhead"
@@ -926,7 +537,7 @@ local function RefreshDropdowns()
                 rootDescription:CreateDivider()
                 rootDescription:CreateTitle(G.L("KeystoneLoot-Kontext"))
                 for _, list in ipairs(data.lists) do
-                    rootDescription:CreateRadio(list.label, function() return context == list.label end, function()
+                    rootDescription:CreateRadio(list.label == "Overall" and G.L("Gesamt") or list.label, function() return context == list.label end, function()
                         selectedKeystoneContext = list.label
                         SaveAuctionHouseView()
                         RefreshDropdowns()
@@ -936,19 +547,7 @@ local function RefreshDropdowns()
             end
         end
     end)
-    if selectedSource == "keystoneloot" then
-        local data = GrimoireKeystoneLootData and GrimoireKeystoneLootData[selectedClass] and GrimoireKeystoneLootData[selectedClass][selectedSpec]
-        local providerUpdated = data and data.updated and data.updated:sub(1, 10) or G.L("Unbekannt")
-        -- Der KeystoneLoot-Zeitstempel stammt von deren API und bedeutet
-        -- nicht, wann Grimoire die Daten zuletzt importiert hat. Beide Werte
-        -- anzeigen, damit ein täglich erfolgreicher Scraper-Lauf nicht wie
-        -- veraltete AH-Daten aussieht.
-        local importedAt = Grimoire_LastScrape or G.L("Unbekannt")
-        local dates = "Import " .. importedAt .. " • API " .. providerUpdated
-        sourceHint:SetText(G.GetGemSourceHint(context, fallback) .. "\n" .. dates)
-    else
-        sourceHint:SetText(G.L("VZ, Edelsteine, Flask und Food: Wowhead"))
-    end
+    updateSource(selectedSource, selectedClass, selectedSpec, context, fallback)
 
     classDropdown:SetupMenu(function(_, rootDescription)
         for _, classToken in ipairs(CLASS_ORDER) do
@@ -1009,18 +608,18 @@ function AH.Open()
     RefreshDropdowns()
     RefreshContent()
     PositionPanel()
-    panel:Show()
+    G.SoftShow(panel, .20)
 
     -- Beim Öffnen den echten Blizzard-Favoritenstatus erneut prüfen.
     C_Timer.After(0.20, UpdateAllFavoriteButtonVisuals)
 end
 
 function AH.Close()
-    panel:Hide()
+    G.SoftHide(panel, .14)
 end
 
 function AH.Toggle()
-    if panel:IsShown() then
+    if panel:IsShown() and not G.IsFadingOut(panel) then
         AH.Close()
     else
         AH.Open()
@@ -1069,24 +668,26 @@ local function CreateAuctionHouseButton()
     ahToggleGlow:SetSize(44, 44)
     ahToggleGlow:SetPoint("CENTER")
     ahToggleGlow:SetAtlas("bags-glow-flash")
-    ahToggleGlow:SetVertexColor(0.15, 0.82, 1.0, 1.0)
+    G.Tint(ahToggleGlow, "edge")
     ahToggleGlow:SetBlendMode("ADD")
 
     ahToggleSparkle = ahToggleButton:CreateTexture(nil, "OVERLAY", nil, 6)
     ahToggleSparkle:SetSize(34, 34)
     ahToggleSparkle:SetPoint("CENTER")
     ahToggleSparkle:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-    ahToggleSparkle:SetVertexColor(1.0, 0.68, 0.12, 0.9)
+    G.Tint(ahToggleSparkle, "accent", .9)
     ahToggleSparkle:SetBlendMode("ADD")
 
     local ahGlowPulse = ahToggleGlow:CreateAnimationGroup()
     ahGlowPulse:SetLooping("REPEAT")
     local ahGlowFadeIn = ahGlowPulse:CreateAnimation("Alpha")
-    ahGlowFadeIn:SetFromAlpha(0.28)
+    ahGlowFadeIn:SetOrder(1)
+    ahGlowFadeIn:SetFromAlpha(0.18)
     ahGlowFadeIn:SetToAlpha(0.85)
     ahGlowFadeIn:SetDuration(1.1)
     ahGlowFadeIn:SetSmoothing("IN_OUT")
     local ahGlowFadeOut = ahGlowPulse:CreateAnimation("Alpha")
+    ahGlowFadeOut:SetOrder(2)
     ahGlowFadeOut:SetFromAlpha(0.85)
     ahGlowFadeOut:SetToAlpha(0.18)
     ahGlowFadeOut:SetDuration(1.3)
@@ -1096,11 +697,13 @@ local function CreateAuctionHouseButton()
     local ahSparklePulse = ahToggleSparkle:CreateAnimationGroup()
     ahSparklePulse:SetLooping("REPEAT")
     local ahSparkleFadeIn = ahSparklePulse:CreateAnimation("Alpha")
+    ahSparkleFadeIn:SetOrder(1)
     ahSparkleFadeIn:SetFromAlpha(0.12)
     ahSparkleFadeIn:SetToAlpha(0.9)
     ahSparkleFadeIn:SetDuration(0.42)
     ahSparkleFadeIn:SetSmoothing("OUT")
     local ahSparkleFadeOut = ahSparklePulse:CreateAnimation("Alpha")
+    ahSparkleFadeOut:SetOrder(2)
     ahSparkleFadeOut:SetFromAlpha(0.9)
     ahSparkleFadeOut:SetToAlpha(0.12)
     ahSparkleFadeOut:SetDuration(1.65)
@@ -1112,7 +715,7 @@ local function CreateAuctionHouseButton()
     ahToggleButton:SetScript("OnClick", AH.Toggle)
     ahToggleButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText(G.L("Grimoire – Enhancements"))
+        GameTooltip:SetText(G.L("Grimoire – Verstärkungen"))
         GameTooltip:AddLine(G.L("Alle Klassen/Specs fürs Auktionshaus anzeigen."), 0.8, 0.8, 0.8, true)
         GameTooltip:AddLine(G.L("Item anklicken → direkt im AH suchen."), 1.0, 0.82, 0.0, true)
         GameTooltip:Show()

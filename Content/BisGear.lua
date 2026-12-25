@@ -2,9 +2,9 @@ local ADDON_NAME, G = ...
 
 local TAB_KEY = "bisGear"
 
-local bisGearFrame = CreateFrame("Frame", "GrimoireBisGearTab", G.panel)
-bisGearFrame:SetPoint("TOPLEFT", G.selectorBar, "BOTTOMLEFT", 0, -20)
-bisGearFrame:SetPoint("RIGHT", G.panel, "RIGHT", -16, 0)
+local bisGearFrame = CreateFrame("Frame", "GrimoireBisGearTab", G.content)
+bisGearFrame:SetPoint("TOPLEFT", G.content, "TOPLEFT", 0, 0)
+bisGearFrame:SetPoint("RIGHT", G.content, "RIGHT", 0, 0)
 -- KEIN BOTTOM-Anchor ans Panel -- Höhe kommt aus dem Inhalt, siehe Layout()
 -- weiter unten (gleiches Prinzip wie bei Content/Guide.lua).
 
@@ -23,15 +23,18 @@ local CANONICAL_SLOTS = {
     { key = "waist",    label = "Taille",         invSlot = INVSLOT_WAIST },
     { key = "legs",     label = "Beine",          invSlot = INVSLOT_LEGS },
     { key = "feet",     label = "Füße",           invSlot = INVSLOT_FEET },
-    { key = "ring1",    label = "Ring 1",         invSlot = INVSLOT_FINGER1 },
-    { key = "ring2",    label = "Ring 2",         invSlot = INVSLOT_FINGER2 },
-    { key = "mainhand", label = "Waffe",          invSlot = INVSLOT_MAINHAND },
-    { key = "offhand",  label = "Nebenhand",      invSlot = INVSLOT_OFFHAND },
-    { key = "trinket1", label = "Schmuckstück 1", invSlot = INVSLOT_TRINKET1 },
-    { key = "trinket2", label = "Schmuckstück 2", invSlot = INVSLOT_TRINKET2 },
+    { key = "ring1",    label = "Ring 1",         invSlot = INVSLOT_FINGER1 or 11, pairedSlot = INVSLOT_FINGER2 or 12 },
+    { key = "ring2",    label = "Ring 2",         invSlot = INVSLOT_FINGER2 or 12, pairedSlot = INVSLOT_FINGER1 or 11 },
+    { key = "mainhand", label = "Waffe",          invSlot = INVSLOT_MAINHAND or 16, pairedSlot = INVSLOT_OFFHAND or 17 },
+    { key = "offhand",  label = "Nebenhand",      invSlot = INVSLOT_OFFHAND or 17, pairedSlot = INVSLOT_MAINHAND or 16 },
+    { key = "trinket1", label = "Schmuckstück 1", invSlot = INVSLOT_TRINKET1 or 13, pairedSlot = INVSLOT_TRINKET2 or 14 },
+    { key = "trinket2", label = "Schmuckstück 2", invSlot = INVSLOT_TRINKET2 or 14, pairedSlot = INVSLOT_TRINKET1 or 13 },
 }
-local SLOT_INFO = {}
-for _, s in ipairs(CANONICAL_SLOTS) do SLOT_INFO[s.key] = s end
+local SLOT_INFO, SLOT_BY_ID = {}, {}
+for _, s in ipairs(CANONICAL_SLOTS) do
+    SLOT_INFO[s.key] = s
+    if s.invSlot then SLOT_BY_ID[s.invSlot] = s end
+end
 
 -- Wowhead und Icy-Veins liefern das slot-Feld als englisches Klartextwort,
 -- aber mit unterschiedlicher Wortwahl je Quelle ("Head" vs. "Helm", "Belt"
@@ -39,6 +42,7 @@ for _, s in ipairs(CANONICAL_SLOTS) do SLOT_INFO[s.key] = s end
 -- Liste zweimal vor und brauchen einen Zähler statt eines festen Mappings,
 -- siehe ResolveSlotKey().
 local RAW_SLOT_TO_KEY = {
+    ["finger1"] = "ring1", ["finger2"] = "ring2",
     ["weapon"] = "mainhand", ["main hand"] = "mainhand", ["mainhand"] = "mainhand",
     ["weapon (2h)"] = "mainhand", ["2-hand"] = "mainhand", ["weapons (1h)"] = "mainhand",
     ["offhand"] = "offhand", ["off hand"] = "offhand", ["shield"] = "offhand",
@@ -72,11 +76,11 @@ local KEYSTONE_EQUIPLOC_TO_KEY = {
 -- "^trinket" statt exaktem Vergleich).
 local function ResolveSlotKey(rawSlot, counters, index)
     local lower = (rawSlot or ""):lower():match("^%s*(.-)%s*$")
-    if lower:find("^ring") then
+    if lower:find("^ring") or lower == "invtype_finger" or lower == "finger" then
         counters.ring = (counters.ring or 0) + 1
         return counters.ring == 1 and "ring1" or "ring2"
     end
-    if lower:find("^trinket") then
+    if lower:find("^trinket") or lower == "invtype_trinket" then
         counters.trinket = (counters.trinket or 0) + 1
         return counters.trinket == 1 and "trinket1" or "trinket2"
     end
@@ -117,7 +121,7 @@ end
 -- ============================================================
 -- Quellen: jede liefert data[classToken][specKey].bisGear (Rohform je nach
 -- Quelle unterschiedlich, siehe oben) -- normalize() bringt alle auf
--- dieselbe Form: { {key, item={itemId,name}, source?, bis?}, ... }
+-- dieselbe Form: { {key, item={itemId,name}, source?}, ... }
 -- Reihenfolge hier = Dropdown-Reihenfolge = Wowhead zuerst (Standard),
 -- dann Murlok (Mythic+), dann Icy Veins.
 -- ============================================================
@@ -176,7 +180,7 @@ local SOURCES = {
         end,
     },
     {
-        key = "murlok", label = "Murlok (Mythic+)",
+        key = "murlok", label = "Murlok (" .. G.L("Mythisch+") .. ")",
         getRaw = function(classToken, specKey)
             local d = GrimoireMurlokGearData and GrimoireMurlokGearData[classToken] and GrimoireMurlokGearData[classToken][specKey]
             -- Die BiS-Ansicht arbeitet bei jeder Quelle mit Kontextlisten.
@@ -296,23 +300,16 @@ local function EnsureNavToast()
     navToast:SetPoint("BOTTOM", G.panel, "BOTTOM", 0, 18)
     navToast:SetFrameStrata("DIALOG")
     navToast:SetFrameLevel(G.panel:GetFrameLevel() + 30)
-    navToast:SetBackdrop({
-        bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        tile = true,
-        tileSize = 16,
-        edgeSize = 10,
-        insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    navToast:SetBackdropColor(0.04, 0.04, 0.04, 0.94)
-    navToast:SetBackdropBorderColor(0.35, 0.35, 0.35, 0.95)
+    G.Skin(navToast, "card")
     navToast:SetAlpha(0)
     navToast:Hide()
 
-    navToastText = navToast:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    navToastText = G.Label(navToast, "GameFontHighlightSmall")
     navToastText:SetPoint("LEFT", navToast, "LEFT", 10, 0)
     navToastText:SetPoint("RIGHT", navToast, "RIGHT", -10, 0)
     navToastText:SetJustifyH("CENTER")
+    navToastText:SetWordWrap(true)
+    G.Tint(navToastText, "text")
 end
 
 local function ShowNavToast(message)
@@ -320,7 +317,8 @@ local function ShowNavToast(message)
     navToastGeneration = navToastGeneration + 1
     local generation = navToastGeneration
 
-    navToastText:SetText(G.L(message or ""))
+    navToastText:SetText(message or "")
+    navToast:SetHeight(math.max(34, navToastText:GetStringHeight() + 16))
     navToast:SetAlpha(0)
     navToast:Show()
 
@@ -372,7 +370,45 @@ local SOURCE_NAME_ALIASES_DE = {
 
 local function GetLocalizedSourceAlias(sourceName)
     local normalized = NormalizeSourceName(sourceName)
-    return SOURCE_NAME_ALIASES_DE[normalized] or sourceName
+    return GetLocale() == "deDE" and SOURCE_NAME_ALIASES_DE[normalized] or sourceName
+end
+
+-- Nur den Anzeigetext übersetzen. Die Originalbezeichnung bleibt als
+-- Suchbegriff fürs Abenteuerhandbuch erhalten, auch bei zusammengesetzten Quellen.
+local SOURCE_TERMS_DE = {
+    { "Crafted by ", "" }, { "Crafting Blacksmithing", "Schmiedekunst" },
+    { "Blacksmithing", "Schmiedekunst" }, { "Leatherworking", "Lederverarbeitung" },
+    { "Tailoring", "Schneiderei" }, { "Inscription", "Inschriftenkunde" },
+    { "Jewelcrafting", "Juwelierskunst" }, { "Crafting/Misc", "Herstellung / Sonstiges" },
+    { "Crafting", "Herstellung" }, { "Crafted", "Hergestellt" },
+    { "The Great Vault", "Große Schatzkammer" }, { "Vault", "Schatzkammer" },
+    { "Mythic%+", "Mythisch+" }, { "Voidscar Arena", "Arena der Leerennarbe" },
+    { "Ruby Life Pools", "Rubinlebensbecken" }, { "King's Rest", "Königsruh" },
+    { "Temple of Sethraliss", "Tempel von Sethraliss" },
+    { "Tier token from ", "Setmarke · " }, { "Tier Set", "Klassenset" },
+    { "BoE Trash Drop", "Beim Anlegen gebundene Gegnerbeute" },
+    { "Trash Drop", "Gegnerbeute" }, { " with Catalyst", " + Katalysator" },
+    { "^Catalyst .- from ", "Katalysator · " }, { "^Catalyst from ", "Katalysator · " },
+    { "^Catalyst the (.+) %a+$", "Katalysator · %1" }, { "Catalyst", "Katalysator" },
+    { " and ", " und " }, { " or ", " oder " }, { " by ", " · " },
+}
+
+function G.GearSourceLabel(source)
+    if not source or source == "" then return "" end
+    local text = source:gsub("%s*|%s*", " · "):gsub("%s*%( see note %)", "")
+    if G.GetLanguage() == "deDE" then
+        for _, term in ipairs(SOURCE_TERMS_DE) do
+            text = text:gsub(term[1], term[2])
+        end
+    end
+    return text
+end
+
+local function ContextLabel(label)
+    if label == "Raid" then return G.L("Schlachtzug") end
+    if label == "Overall" then return G.L("Gesamt") end
+    if label == "Mythic+" then return G.L("Mythisch+") end
+    return G.L(label)
 end
 
 local function OpenEncounterJournalResult(result, searchedItemID)
@@ -638,7 +674,7 @@ local function NavigateToBisSource(itemID, sourceName)
     end
 
     if sourceName and TrySetSourceWaypoint(sourceName) then
-        ShowNavToast(G.L("Kartenmarker gesetzt: " .. sourceName))
+        ShowNavToast(G.L("Kartenmarker gesetzt: ") .. G.GearSourceLabel(sourceName))
         return
     end
 
@@ -667,13 +703,13 @@ local function NavigateToBisSource(itemID, sourceName)
             if sourceResult and OpenEncounterJournalResult(sourceResult, itemID) then
                 ShowNavToast(G.L(
                     "Instanz/Beute geöffnet: "
-                    .. (sourceResult.instanceName or sourceName or "Dungeon/Raid")
+                    .. (sourceResult.instanceName or (sourceName and G.GearSourceLabel(sourceName)) or "Dungeon/Raid")
                 ))
                 return
             end
 
             if sourceName and sourceName ~= "" then
-                ShowNavToast(G.L("Keine automatische Navigation: " .. sourceName))
+                ShowNavToast(G.L("Keine automatische Navigation: ") .. G.GearSourceLabel(sourceName))
             else
                 ShowNavToast(G.L("Keine Dungeon-/Raidquelle gefunden."))
             end
@@ -686,14 +722,8 @@ end
 -- ============================================================
 local DD_HEIGHT = 24
 local DD_GAP = 6
-local ROW_HEIGHT = 34
-local ICON_SIZE = 24
-
--- Zusätzlicher Platz unter den beiden BiS-Dropdowns:
--- Soundwarnung + Soundauswahl + eigene/fremde Drops.
-local ALERT_ROW_HEIGHT = 24
-local ALERT_GAP = 4
-local CONTROL_AREA_HEIGHT = DD_HEIGHT + DD_GAP + ALERT_ROW_HEIGHT + ALERT_GAP + ALERT_ROW_HEIGHT
+local ROW_HEIGHT = 38
+local ICON_SIZE = 26
 
 local BIS_ALERT_SOUNDS = {
     {
@@ -859,45 +889,113 @@ local function PreviewBisAlertSound(soundKey)
     end
 end
 
+-- Gemeinsame Bedienelemente der beiden Beutelisten.
+function G.GearCaption(parent, key, role)
+    local text = G.Label(parent, "GameFontHighlight")
+    text:SetJustifyH("LEFT")
+    text:SetWordWrap(false)
+    text:SetText(G.L(key))
+    G.Tint(text, role or "text")
+    return text
+end
+
+function G.GearCheckbox(parent, name, key, width)
+    local check = CreateFrame("CheckButton", name, parent, "UICheckButtonTemplate")
+    check:SetSize(26, 26)
+    -- Die Beschriftung reagiert genauso wie das Häkchen.
+    check:SetHitRectInsets(0, 26 - width, 0, 0)
+    local label = G.GearCaption(check, key)
+    label:SetPoint("LEFT", check, "RIGHT", 1, 0)
+    label:SetWidth(width - 27)
+    check.label = label
+    return check, label
+end
+
+function G.GearOptions(parent, name, key, leftInset, extraHeight)
+    local card = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    card:SetPoint("TOPLEFT", 0, -50)
+    card:SetPoint("TOPRIGHT", 0, -50)
+    card:SetHeight(32)
+    G.Skin(card, "card")
+
+    local button = CreateFrame("Button", name, card)
+    button:SetPoint("TOPLEFT", leftInset, -2)
+    button:SetPoint("TOPRIGHT", -32, -2)
+    button:SetHeight(28)
+    local hover = button:CreateTexture(nil, "BACKGROUND")
+    hover:SetAllPoints()
+    hover:SetColorTexture(1, 1, 1)
+    G.Tint(hover, "accent")
+    G.SoftHighlight(button, hover, 0, .10)
+    local symbol = G.GearCaption(button, "+", "accent")
+    symbol:SetPoint("LEFT", 7, 0)
+    local title = G.GearCaption(button, key, "accent")
+    title:SetPoint("LEFT", 24, 0)
+
+    local help = CreateFrame("Frame", nil, card)
+    help:SetSize(28, 28)
+    help:SetPoint("TOPRIGHT", -2, -2)
+    help:EnableMouse(true)
+    local helpText = G.GearCaption(help, "?", "accent")
+    helpText:SetPoint("CENTER")
+    helpText:SetAlpha(.8)
+
+    local body = CreateFrame("Frame", nil, card)
+    body:SetPoint("TOPLEFT", 0, -32)
+    body:SetPoint("TOPRIGHT", 0, -32)
+    body:SetHeight(extraHeight)
+    body:Hide()
+    local rule = body:CreateTexture(nil, "BORDER")
+    rule:SetPoint("TOPLEFT", 8, 0)
+    rule:SetPoint("TOPRIGHT", -8, 0)
+    rule:SetHeight(1)
+    rule:SetColorTexture(1, 1, 1)
+    G.Tint(rule, "edge", .55)
+
+    card:SetClipsChildren(true)
+    local expanded, amount = false, 0
+    button:SetScript("OnClick", function()
+        expanded = not expanded
+        symbol:SetText(expanded and "−" or "+")
+        G.Fold(card, amount, expanded and 1 or 0, function(fraction)
+            amount = fraction
+            body:SetShown(fraction > 0)
+            body:SetAlpha(fraction)
+            card:SetHeight(32 + math.floor(extraHeight * fraction + .5))
+            if card.onToggle then card.onToggle() end
+        end)
+    end)
+    function card:ControlsHeight()
+        return 50 + self:GetHeight()
+    end
+    card.body, card.button, card.title = body, button, title
+    card.help, card.helpText = help, helpText
+    return card
+end
+
+local sourceLabel = G.GearCaption(bisGearFrame, "Datenquelle", "accent")
+sourceLabel:SetPoint("TOPLEFT", 3, 0)
+local contextLabel = G.GearCaption(bisGearFrame, "Bereich", "accent")
+contextLabel:SetPoint("TOPLEFT", G.FIELD_RIGHT + 3, 0)
+
 local sourceDropdown = CreateFrame("DropdownButton", "GrimoireBisGearSourceDD", bisGearFrame, "WowStyle1DropdownTemplate")
-sourceDropdown:SetPoint("TOPLEFT", 0, 0)
-sourceDropdown:SetSize(140, DD_HEIGHT)
+G.Dropdown(sourceDropdown)
+sourceDropdown:SetPoint("TOPLEFT", 0, -18)
+sourceDropdown:SetSize(G.FIELD_WIDTH, DD_HEIGHT)
 
 local contextDropdown = CreateFrame("DropdownButton", "GrimoireBisGearContextDD", bisGearFrame, "WowStyle1DropdownTemplate")
-contextDropdown:SetPoint("LEFT", sourceDropdown, "RIGHT", 8, 0)
-contextDropdown:SetSize(140, DD_HEIGHT)
+G.Dropdown(contextDropdown)
+contextDropdown:SetPoint("TOPLEFT", G.FIELD_RIGHT, -18)
+contextDropdown:SetPoint("TOPRIGHT", 0, -18)
+contextDropdown:SetHeight(DD_HEIGHT)
 contextDropdown:Hide()
 
--- ============================================================
--- BiS-Drop-Sound Einstellungen
--- ============================================================
-
-local alertCheckbox = CreateFrame(
-    "CheckButton",
-    "GrimoireBisDropAlertEnabled",
-    bisGearFrame,
-    "UICheckButtonTemplate"
-)
-alertCheckbox:SetPoint("TOPLEFT", sourceDropdown, "BOTTOMLEFT", -4, -DD_GAP)
-alertCheckbox:SetSize(24, 24)
-
-local alertLabel = bisGearFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-alertLabel:SetPoint("LEFT", alertCheckbox, "RIGHT", 2, 0)
-alertLabel:SetText(G.L("Diese Liste überwachen"))
-
--- Kleine Hilfe direkt neben der Einstellung.
-local alertHelp = CreateFrame("Frame", nil, bisGearFrame)
-alertHelp:SetSize(16, 16)
-alertHelp:SetPoint("LEFT", alertLabel, "RIGHT", 5, 0)
-alertHelp:EnableMouse(true)
-
-local alertHelpText = alertHelp:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-alertHelpText:SetPoint("CENTER", 0, 0)
-alertHelpText:SetText(G.L("?"))
-alertHelpText:SetTextColor(0.72, 0.72, 0.72)
-
+local alerts = G.GearOptions(bisGearFrame, "GrimoireBisAlertOptions", "Alarmoptionen", G.FIELD_RIGHT, 66)
+local alertCheckbox, alertLabel = G.GearCheckbox(alerts, "GrimoireBisDropAlertEnabled", "Liste überwachen", G.FIELD_WIDTH)
+alertCheckbox:SetPoint("TOPLEFT", 5, -3)
+local alertHelp, alertHelpText = alerts.help, alerts.helpText
 alertHelp:SetScript("OnEnter", function(self)
-    alertHelpText:SetTextColor(1.0, 0.82, 0.0)
+    alertHelpText:SetAlpha(1)
 
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(G.L("BiS-Drop-Warnung"))
@@ -939,50 +1037,28 @@ alertHelp:SetScript("OnEnter", function(self)
 end)
 
 alertHelp:SetScript("OnLeave", function()
-    alertHelpText:SetTextColor(0.72, 0.72, 0.72)
+    alertHelpText:SetAlpha(.8)
     GameTooltip:Hide()
 end)
 
-local soundDropdown = CreateFrame(
-    "DropdownButton",
-    "GrimoireBisDropSoundDD",
-    bisGearFrame,
-    "WowStyle1DropdownTemplate"
-)
-soundDropdown:SetPoint("LEFT", alertHelp, "RIGHT", 7, 0)
-soundDropdown:SetSize(135, DD_HEIGHT)
+local soundLabel = G.GearCaption(alerts.body, "Warnton", "muted")
+soundLabel:SetPoint("TOPLEFT", 10, -12)
+local soundDropdown = CreateFrame("DropdownButton", "GrimoireBisDropSoundDD", alerts.body, "WowStyle1DropdownTemplate")
+G.Dropdown(soundDropdown)
+soundDropdown:SetPoint("TOPLEFT", 94, -7)
+soundDropdown:SetPoint("TOPRIGHT", -8, -7)
+soundDropdown:SetHeight(DD_HEIGHT)
 
-local ownDropCheckbox = CreateFrame(
-    "CheckButton",
-    "GrimoireBisDropAlertOwn",
-    bisGearFrame,
-    "UICheckButtonTemplate"
-)
-ownDropCheckbox:SetPoint("TOPLEFT", alertCheckbox, "BOTTOMLEFT", 0, -ALERT_GAP)
-ownDropCheckbox:SetSize(24, 24)
-
-local ownDropLabel = bisGearFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-ownDropLabel:SetPoint("LEFT", ownDropCheckbox, "RIGHT", 2, 0)
-ownDropLabel:SetText(G.L("Eigene Drops"))
-
-local othersDropCheckbox = CreateFrame(
-    "CheckButton",
-    "GrimoireBisDropAlertOthers",
-    bisGearFrame,
-    "UICheckButtonTemplate"
-)
-othersDropCheckbox:SetPoint("LEFT", ownDropLabel, "RIGHT", 12, 0)
-othersDropCheckbox:SetSize(24, 24)
-
-local othersDropLabel = bisGearFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-othersDropLabel:SetPoint("LEFT", othersDropCheckbox, "RIGHT", 2, 0)
-othersDropLabel:SetText(G.L("Drops anderer"))
+local ownDropCheckbox, ownDropLabel = G.GearCheckbox(alerts.body, "GrimoireBisDropAlertOwn", "Eigene Drops", 166)
+ownDropCheckbox:SetPoint("TOPLEFT", 5, -35)
+local othersDropCheckbox, othersDropLabel = G.GearCheckbox(alerts.body, "GrimoireBisDropAlertOthers", "Drops anderer", 166)
+othersDropCheckbox:SetPoint("TOPLEFT", 178, -35)
 
 local rows = {}
 
-local fallbackText = bisGearFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+local fallbackText = G.Label(bisGearFrame, "GameFontHighlightSmall")
 fallbackText:SetJustifyH("LEFT")
-fallbackText:SetTextColor(0.5, 0.5, 0.5)
+G.Tint(fallbackText, "muted")
 fallbackText:Hide()
 
 local selectedSourceKey = SOURCES[1].key -- Wowhead ist Standard
@@ -1137,13 +1213,16 @@ local function SyncAlertControls()
         and cfg.sourceKey == selectedSourceKey
         and cfg.context == selectedContext
 
+    alertLabel:SetAlpha(isOwnSpec and 1 or 0.55)
+    ownDropLabel:SetAlpha(currentListIsTracked and 1 or 0.55)
+    othersDropLabel:SetAlpha(currentListIsTracked and 1 or 0.55)
     alertCheckbox:SetEnabled(isOwnSpec)
     alertCheckbox:SetChecked(currentListIsTracked)
     ownDropCheckbox:SetChecked(cfg.ownDrops ~= false)
     othersDropCheckbox:SetChecked(cfg.otherDrops == true)
 
-    local soundDef = BIS_ALERT_SOUND_BY_KEY[cfg.sound or "epic"] or BIS_ALERT_SOUND_BY_KEY.pvpqueue
-    soundDropdown:SetText(G.L(soundDef and soundDef.label or "Epische Beute"))
+    local soundDef = BIS_ALERT_SOUND_BY_KEY[cfg.sound or "pvpqueue"] or BIS_ALERT_SOUND_BY_KEY.pvpqueue
+    G.SetDropdownText(soundDropdown, G.L(soundDef and soundDef.label or "Epische Beute"))
 
     soundDropdown:SetupMenu(function(_, rootDescription)
         for _, def in ipairs(BIS_ALERT_SOUNDS) do
@@ -1156,7 +1235,7 @@ local function SyncAlertControls()
                     end,
                     function()
                         G.db.bisDropAlert.sound = def.key
-                        soundDropdown:SetText(G.L(def.label))
+                        G.SetDropdownText(soundDropdown, G.L(def.label))
 
                         -- Vorhören direkt bei Auswahl.
                         PreviewBisAlertSound(def.key)
@@ -1219,84 +1298,179 @@ othersDropCheckbox:SetScript("OnClick", function(self)
     G.db.bisDropAlert.otherDrops = self:GetChecked() and true or false
 end)
 
-local function CreateRow(i)
-    local row = CreateFrame("Frame", nil, bisGearFrame)
-    row:SetHeight(ROW_HEIGHT)
+-- Ein Basiseintrag kann eine andere Qualität und Gegenstandsstufe haben
+-- als die angelegte M+-Version. Beide Listen verwenden denselben echten Slot.
+local function MatchSlot(slot, itemID)
+    if not slot or not itemID then return nil end
+    local current = GetInventoryItemID("player", slot)
+    if issecretvalue and issecretvalue(current) then return nil end
+    if current == itemID then return slot end
+end
 
-    local ownedHighlight = row:CreateTexture(nil, "BACKGROUND")
-    ownedHighlight:SetAllPoints()
-    ownedHighlight:SetColorTexture(0.3, 0.9, 0.3, 0.10)
-    ownedHighlight:Hide()
-    row.ownedHighlight = ownedHighlight
+local function EquippedSlot(row)
+    local def = row.slotDef
+    if def.invSlot then
+        local slot = MatchSlot(def.invSlot, row.itemId)
+        if slot or row.requireExactSlot then return slot end
+        return MatchSlot(def.pairedSlot, row.itemId)
+    end
 
-    local iconButton = CreateFrame("Button", nil, row)
-    iconButton:SetSize(ICON_SIZE, ICON_SIZE)
-    iconButton:SetPoint("LEFT", 4, 0)
-    local iconTexture = iconButton:CreateTexture(nil, "ARTWORK")
-    iconTexture:SetAllPoints()
-    iconButton.texture = iconTexture
-    iconButton:SetScript("OnEnter", function(self)
-        if not self.itemId then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetItemByID(self.itemId)
-        if self.sourceName and self.sourceName ~= "" then
-            GameTooltip:AddLine(G.L(" "))
-            GameTooltip:AddLine(G.L("Linksklick: Quelle anzeigen"), 1.0, 0.82, 0.0)
-            GameTooltip:AddLine(G.L("Rechtsklick: Anprobe"), 0.65, 0.65, 0.65)
+    -- KeystoneLoot kann vor dem Laden des Itemtyps ohne Slot ankommen.
+    -- Nur echte Ausrüstungsplätze prüfen. Zwei Exemplare derselben Waffe
+    -- müssen auch ohne Typdaten zwei getrennte Inventarplätze belegen.
+    local remaining = row.unknownIndex or 1
+    for _, candidate in ipairs(CANONICAL_SLOTS) do
+        if MatchSlot(candidate.invSlot, row.itemId) then
+            remaining = remaining - 1
+            if remaining == 0 then return candidate.invSlot end
         end
+    end
+end
+
+function G.UpdateGearEquipped(row)
+    local slot = EquippedSlot(row)
+    if row.unknownIndex then
+        row.slotText:SetText(G.L(slot and SLOT_BY_ID[slot].label or "Weitere Empfehlung"))
+    end
+    row.ownedHighlight:SetShown(slot ~= nil)
+    row.equippedMark:SetShown(slot ~= nil)
+    local quality = slot and GetInventoryItemQuality and GetInventoryItemQuality("player", slot)
+    if issecretvalue and issecretvalue(quality) then quality = nil end
+    local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+    if color and color.r and color.g and color.b then
+        G.ItemInk(row.nameText, color.r, color.g, color.b)
+    elseif row.baseItem then
+        local r, g, b = row.baseItem:GetItemQualityColor()
+        if type(r) == "table" then r, g, b = r.r, r.g, r.b end
+        if type(r) == "number" and type(g) == "number" and type(b) == "number" then
+            G.ItemInk(row.nameText, r, g, b)
+        else
+            row.nameText:SetTextColor(1, 1, 1)
+        end
+    else
+        row.nameText:SetTextColor(1, 1, 1)
+    end
+    return slot
+end
+
+function G.ShowGearTooltip(row)
+    local slot = G.UpdateGearEquipped(row)
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    if slot and GameTooltip:SetInventoryItem("player", slot) ~= false then
+        GameTooltip:AddLine(G.L("Ausgerüstet"), 0.6, 1, 0.65)
+    else
+        GameTooltip:SetItemByID(row.itemId)
+    end
+end
+
+function G.ObserveGearChanges(frame, gearRows)
+    frame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+    frame:SetScript("OnEvent", function(_, _, changedSlot)
+        for _, row in ipairs(gearRows) do
+            local def = row.slotDef
+            if row:IsShown() and (def.invSlot == changedSlot or def.pairedSlot == changedSlot
+                or (not def.invSlot and SLOT_BY_ID[changedSlot])) then
+                if GameTooltip:IsOwned(row) then
+                    row:GetScript("OnEnter")(row)
+                else
+                    G.UpdateGearEquipped(row)
+                end
+            end
+        end
+    end)
+end
+G.ObserveGearChanges(bisGearFrame, rows)
+
+-- Beide Beutelisten verwenden dieselbe Fassung und Schriftlinie. Nur bei
+-- der ersten Anlage einer Zeile zeichnen, danach wechseln allein die Daten.
+function G.StyleGearRow(row, index, rightInset, decorative)
+    local stripe = row:CreateTexture(nil, "BACKGROUND", nil, -2)
+    stripe:SetAllPoints()
+    stripe:SetColorTexture(1, 1, 1)
+    G.Tint(stripe, "header", index % 2 == 0 and .44 or .08)
+
+    local hover = row:CreateTexture(nil, "BACKGROUND", nil, -1)
+    hover:SetAllPoints()
+    hover:SetColorTexture(1, .82, .51)
+    G.SoftHighlight(row, hover, 0, .09)
+
+    local line = row:CreateTexture(nil, "BORDER")
+    line:SetPoint("BOTTOMLEFT")
+    line:SetPoint("BOTTOMRIGHT")
+    line:SetHeight(1)
+    line:SetColorTexture(1, 1, 1)
+    G.Tint(line, "edge", .16)
+
+    row.ownedHighlight = row:CreateTexture(nil, "BORDER")
+    row.ownedHighlight:SetPoint("TOPLEFT", 0, -3)
+    row.ownedHighlight:SetPoint("BOTTOMLEFT", 0, 3)
+    row.ownedHighlight:SetWidth(2)
+    row.ownedHighlight:SetColorTexture(.93, .73, .37, .88)
+    row.ownedHighlight:Hide()
+
+    local icon = CreateFrame("Frame", nil, row)
+    icon:SetSize(ICON_SIZE, ICON_SIZE)
+    icon:SetPoint("LEFT", 7, 0)
+    local rim = icon:CreateTexture(nil, "BACKGROUND")
+    rim:SetPoint("TOPLEFT", -2, 2)
+    rim:SetPoint("BOTTOMRIGHT", 2, -2)
+    rim:SetTexture("Interface\\Buttons\\WHITE8x8")
+    rim:SetGradient("VERTICAL", CreateColor(.32, .23, .14), CreateColor(.62, .49, .31))
+    local inset = icon:CreateTexture(nil, "BORDER")
+    inset:SetPoint("TOPLEFT", -1, 1)
+    inset:SetPoint("BOTTOMRIGHT", 1, -1)
+    inset:SetColorTexture(.045, .032, .025)
+    row.icon = icon:CreateTexture(nil, "ARTWORK")
+    row.icon:SetAllPoints()
+    row.icon:SetTexCoord(.065, .935, .065, .935)
+    if not decorative then row.equippedMark = G.CreateEquippedMark(icon) end
+    row.iconFrame = icon
+
+    local nameText = G.Label(row, "GameFontNormal", 14)
+    nameText:SetPoint("TOPLEFT", icon, "TOPRIGHT", 9, 2)
+    nameText:SetPoint("TOPRIGHT", row, "TOPRIGHT", -rightInset, -4)
+    nameText:SetJustifyH("LEFT")
+    nameText:SetWordWrap(false)
+    row.nameText = nameText
+end
+
+local function CreateRow(i)
+    local row = CreateFrame("Button", nil, bisGearFrame)
+    row:SetHeight(ROW_HEIGHT)
+    row:SetScript("OnEnter", function(self)
+        if not self.itemId then return end
+        G.ShowGearTooltip(self)
+        if self.sourceLabel ~= "" then
+            GameTooltip:AddLine(self.sourceLabel, 0.7, 0.82, 1, true)
+        end
+        GameTooltip:AddLine(G.L("Linksklick: Quelle anzeigen"), 1.0, 0.82, 0.0)
+        GameTooltip:AddLine(G.L("Rechtsklick: Anprobe"), 0.8, 0.8, 0.8)
         GameTooltip:Show()
     end)
-    iconButton:SetScript("OnLeave", GameTooltip_Hide)
-    iconButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    iconButton:SetScript("OnClick", function(self, button)
+    row:SetScript("OnLeave", GameTooltip_Hide)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self, button)
         if button == "LeftButton" then
             NavigateToBisSource(self.itemId, self.sourceName)
         elseif button == "RightButton" and self.itemId then
             DressUpItemLink("item:" .. tostring(self.itemId))
         end
     end)
-    row.iconButton = iconButton
 
-    local slotText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    slotText:SetPoint("TOPLEFT", iconButton, "TOPRIGHT", 6, -1)
-    slotText:SetWidth(70)
+    G.StyleGearRow(row, i, 6)
+    local slotText = G.Label(row, "GameFontHighlightSmall")
+    slotText:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 9, -1)
     slotText:SetJustifyH("LEFT")
     slotText:SetWordWrap(false)
-    slotText:SetTextColor(0.6, 0.6, 0.6)
+    G.Tint(slotText, "accent")
     row.slotText = slotText
 
-    local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    nameText:SetPoint("TOPLEFT", slotText, "TOPRIGHT", 4, 0)
-    nameText:SetPoint("RIGHT", row, "CENTER", -6, 0)
-    nameText:SetJustifyH("LEFT")
-    nameText:SetWordWrap(false)
-    row.nameText = nameText
-
-    -- Statisch breit verankerte Variante für Listen ohne Alternativen.
-    -- Kein ClearAllPoints/SetPoint während des Renderns: Das vermeidet
-    -- Änderungen an WoWs Ankergraph beim Öffnen des Panels.
-    local wideNameText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    wideNameText:SetPoint("TOPLEFT", slotText, "TOPRIGHT", 4, 0)
-    wideNameText:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    wideNameText:SetJustifyH("LEFT")
-    wideNameText:SetWordWrap(false)
-    wideNameText:Hide()
-    row.wideNameText = wideNameText
-
-    local alternativeText = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    alternativeText:SetPoint("TOPLEFT", row, "TOP", 4, -1)
-    alternativeText:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-    alternativeText:SetJustifyH("LEFT")
-    alternativeText:SetWordWrap(false)
-    alternativeText:Hide()
-    row.alternativeText = alternativeText
-    row.alternativeButtons = {}
-
-    local sourceText = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    sourceText:SetPoint("TOPLEFT", slotText, "BOTTOMLEFT", 0, -2)
-    sourceText:SetPoint("RIGHT", row, "CENTER", -6, 0)
+    local sourceText = G.Label(row, "GameFontDisableSmall")
+    sourceText:SetPoint("BOTTOMLEFT", slotText, "BOTTOMRIGHT", 12, 0)
+    sourceText:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -6, 4)
     sourceText:SetJustifyH("LEFT")
     sourceText:SetWordWrap(false)
+    G.Tint(sourceText, "muted")
     row.sourceText = sourceText
 
     row:Hide()
@@ -1308,27 +1482,29 @@ end
 -- anfassen -- sonst würde ein Guide-Tab-Refresh im Hintergrund (z.B. durch
 -- Live-Stat-Events) das Panel verstellen, während BiS-Gear sichtbar ist,
 -- und umgekehrt. G.GetActiveTab() existiert bereits (siehe StatTargets.lua).
-local function ReportContentHeight(height)
+local function ReportContentHeight(height, folding)
     if G.SetPanelContentHeight and G.GetActiveTab and G.GetActiveTab() == TAB_KEY then
-        G.SetPanelContentHeight(height)
+        G.SetPanelContentHeight(height, folding)
     end
 end
 
-local function Layout(totalHeight)
-    bisGearFrame:SetHeight(totalHeight)
-    ReportContentHeight(totalHeight)
+local listHeight = 0
+local function Layout(height, folding)
+    listHeight = height
+    local total = alerts:ControlsHeight() + DD_GAP + listHeight
+    bisGearFrame:SetHeight(total)
+    ReportContentHeight(total, folding)
 end
 
-local function ShowFallback(text, yOffset)
+local function ShowFallback(text)
     SyncAlertControls()
-    yOffset = yOffset or 0
     for _, row in ipairs(rows) do row:Hide() end
     fallbackText:ClearAllPoints()
-    fallbackText:SetPoint("TOPLEFT", bisGearFrame, "TOPLEFT", 0, -yOffset)
+    fallbackText:SetPoint("TOPLEFT", alerts, "BOTTOMLEFT", 0, -DD_GAP)
     fallbackText:SetPoint("RIGHT", bisGearFrame, "RIGHT", 0, 0)
     fallbackText:SetText(G.L(text))
     fallbackText:Show()
-    Layout(yOffset + (fallbackText:GetStringHeight() or 14) + 6)
+    Layout((fallbackText:GetStringHeight() or 14) + 6)
 end
 
 local function GetContextOptions(source, classToken, specKey)
@@ -1341,52 +1517,20 @@ local function GetContextOptions(source, classToken, specKey)
     return options, raw
 end
 
-local function HasAlternatives(normalizedSlots)
-    local slotCounts = {}
-    for _, entry in ipairs(normalizedSlots or {}) do
-        if entry.key and SLOT_INFO[entry.key] then
-            slotCounts[entry.key] = (slotCounts[entry.key] or 0) + 1
-            if slotCounts[entry.key] > 1 then
-                return true
-            end
-        end
+local function SourceLabel(entry)
+    local text = G.GearSourceLabel(entry.source)
+    if entry.socketCount and entry.socketCount > 0 then
+        local sockets = entry.socketCount == 1 and G.L("Sockel") or string.format(G.L("%d Sockel"), entry.socketCount)
+        text = text .. " · " .. sockets
     end
-    return false
-end
-
-local function ApplyBisPanelWidth(needsAlternativeLayout)
-    if not G.panel then return end
-
-    -- Der Daten-Refresh läuft auch im Hintergrund beim Addon-Start. Nur der
-    -- tatsächlich sichtbare BiS-Tab darf die Panel-Breite verändern.
-    if not G.GetActiveTab or G.GetActiveTab() ~= TAB_KEY then
-        if G.ApplyPanelWidth then
-            G.ApplyPanelWidth()
-        else
-            G.panel:SetWidth(G.PANEL_WIDTH_DEFAULT)
-        end
-        return
+    if entry.enchant and entry.enchant > 0 then
+        text = text .. " · " .. G.L("Verzaubert")
     end
-
-    if needsAlternativeLayout then
-        if G.SoftWidth and G.panel:IsShown() then
-            G.SoftWidth(G.panel, 500, 0.28)
-        else
-            G.panel:SetWidth(500)
-        end
-    elseif G.ApplyPanelWidth then
-        G.ApplyPanelWidth(true)
-    else
-        if G.SoftWidth and G.panel:IsShown() then
-            G.SoftWidth(G.panel, G.PANEL_WIDTH_DEFAULT, 0.24)
-        else
-            G.panel:SetWidth(G.PANEL_WIDTH_DEFAULT)
-        end
-    end
+    return text
 end
 
 local viewGeneration = 0
-local function RenderSlots(normalizedSlots, yOffset)
+local function RenderSlots(normalizedSlots)
     local generation = viewGeneration
     fallbackText:Hide()
 
@@ -1398,200 +1542,81 @@ local function RenderSlots(normalizedSlots, yOffset)
         table.insert(byKey[entry.key], entry)
     end
 
-    local ordered = {}
-    for _, slotDef in ipairs(CANONICAL_SLOTS) do
-        local choices = byKey[slotDef.key] or {}
-        if choices[1] then
-            local alternatives = {}
-            for index = 2, #choices do
-                alternatives[#alternatives + 1] = choices[index]
+    local i, unknownCounts = 0, {}
+    local function RenderItem(entry, slotDef, label, alternative)
+        local itemID = entry.item and entry.item.itemId
+        if not itemID then return end
+        i = i + 1
+        local row = rows[i] or CreateRow(i)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", alerts, "BOTTOMLEFT", alternative and 16 or 0, -(DD_GAP + (i - 1) * ROW_HEIGHT))
+        row:SetPoint("RIGHT", bisGearFrame, "RIGHT", 0, 0)
+        row.itemId = itemID
+        row.slotDef = slotDef
+        row.requireExactSlot, row.unknownIndex = false, nil
+        local other = SLOT_BY_ID[slotDef.pairedSlot]
+        if other then
+            -- Dieselbe Empfehlung in beiden Händen braucht zwei echte Waffen.
+            for _, paired in ipairs(byKey[other.key] or {}) do
+                if paired.item and paired.item.itemId == itemID then
+                    row.requireExactSlot = true
+                    break
+                end
             end
-            table.insert(ordered, {
-                entry = choices[1],
-                slotDef = slotDef,
-                label = slotDef.label,
-                alternatives = alternatives,
-            })
+        elseif not slotDef.invSlot then
+            unknownCounts[itemID] = (unknownCounts[itemID] or 0) + 1
+            row.unknownIndex = unknownCounts[itemID]
+        end
+        row.sourceName = entry.source
+        row.sourceLabel = SourceLabel(entry)
+        row.sourceText:SetText(row.sourceLabel)
+        row.slotText:SetText(G.L(label))
+        row.slotText:SetAlpha(alternative and 0.78 or 1)
+        row.icon:SetTexture(134400)
+        local fallback = entry.item.name or ("Item " .. tostring(itemID))
+        row.nameText:SetText(fallback)
+        row.baseItem = nil
+        G.UpdateGearEquipped(row)
+        local item = Item:CreateFromItemID(itemID)
+        item:ContinueOnItemLoad(function()
+            if generation ~= viewGeneration or row.itemId ~= itemID then return end
+            row.icon:SetTexture(item:GetItemIcon() or 134400)
+            row.nameText:SetText(item:GetItemName() or fallback)
+            row.baseItem = item
+            G.UpdateGearEquipped(row)
+        end)
+        row:Show()
+    end
+
+    -- Alternativen erhalten jeweils eine eigene, eingerückte Zeile mit
+    -- vollem Fundort, Anprobe und eigenem Ausrüstungsstatus.
+    for _, slotDef in ipairs(CANONICAL_SLOTS) do
+        for index, entry in ipairs(byKey[slotDef.key] or {}) do
+            RenderItem(entry, slotDef, index == 1 and slotDef.label or "Alternative", index > 1)
         end
     end
     for _, entry in ipairs(normalizedSlots) do
         if not SLOT_INFO[entry.key] then
-            table.insert(ordered, {
-                entry = entry,
-                slotDef = {},
-                label = "Weitere Empfehlung",
-            })
-        end
-    end
-
-    local i = 0
-    for _, display in ipairs(ordered) do
-        local entry, slotDef = display.entry, display.slotDef
-        if entry and entry.item then
-            i = i + 1
-            local row = rows[i] or CreateRow(i)
-
-            row.iconButton.itemId = entry.item.itemId
-            row.iconButton.sourceName = entry.source
-            row.iconButton.texture:SetTexture(134400) -- Fragezeichen-Icon, bis Item geladen ist
-            row.slotText:SetText(G.L(display.label))
-            row.alternativeText:Hide()
-            row.alternativeText:SetText(G.L(""))
-            row.alternativeText:ClearAllPoints()
-            row.alternativeText:SetPoint("TOPLEFT", row, "TOP", 4, -1)
-            row.alternativeText:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-            for _, button in ipairs(row.alternativeButtons) do
-                button:Hide()
-            end
-
-            local alternatives = display.alternatives or {}
-            if #alternatives > 0 then
-                local names, pending = {}, #alternatives
-                for index, alternative in ipairs(alternatives) do
-                    local alternativeID = alternative.item.itemId
-                    local alternativeButton = row.alternativeButtons[index]
-                    if not alternativeButton then
-                        alternativeButton = CreateFrame("Button", nil, row)
-                        alternativeButton:SetSize(20, 20)
-                        local texture = alternativeButton:CreateTexture(nil, "ARTWORK")
-                        texture:SetAllPoints()
-                        alternativeButton.texture = texture
-                        alternativeButton:SetScript("OnEnter", function(self)
-                            if not self.itemId then return end
-                            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                            GameTooltip:SetItemByID(self.itemId)
-                            GameTooltip:AddLine(G.L(" "))
-                            GameTooltip:AddLine(G.L(self.sourceLabel), 0.55, 0.75, 1.0)
-                            GameTooltip:Show()
-                        end)
-                        alternativeButton:SetScript("OnLeave", GameTooltip_Hide)
-                        row.alternativeButtons[index] = alternativeButton
-                    end
-                    alternativeButton:ClearAllPoints()
-                    alternativeButton:SetPoint("TOPLEFT", row, "TOP", 4 + ((index - 1) * 23), -1)
-                    alternativeButton.itemId = alternativeID
-                    alternativeButton.sourceLabel = alternative.provider == "KeystoneLoot"
-                        and "KeystoneLoot-Alternative" or alternative.source or SOURCE_BY_KEY[selectedSourceKey].label
-                    alternativeButton.texture:SetTexture(134400)
-                    alternativeButton:Show()
-                    local alternativeItem = Item:CreateFromItemID(alternativeID)
-                    alternativeItem:ContinueOnItemLoad(function()
-                        if generation ~= viewGeneration then return end
-                        names[index] = alternativeItem:GetItemName() or alternative.item.name or ("Item " .. tostring(alternativeID))
-                        alternativeButton.texture:SetTexture(alternativeItem:GetItemIcon() or 134400)
-                        pending = pending - 1
-                        if pending == 0 then
-                            local lastButton = row.alternativeButtons[#alternatives]
-                            row.alternativeText:ClearAllPoints()
-                            row.alternativeText:SetPoint("TOPLEFT", lastButton, "TOPRIGHT", 4, 0)
-                            row.alternativeText:SetPoint("RIGHT", row, "RIGHT", -2, 0)
-                            row.alternativeText:SetText(G.L("Alternativen: " .. table.concat(names, " • ")))
-                            row.alternativeText:Show()
-                        end
-                    end)
-                end
-            end
-
-            local nameText, wideNameText, sourceText = row.nameText, row.wideNameText, row.sourceText
-            local hasAlternatives = #alternatives > 0
-            nameText:SetShown(hasAlternatives)
-            wideNameText:SetShown(not hasAlternatives)
-            nameText:SetText(G.L(entry.item.name))
-            wideNameText:SetText(G.L(entry.item.name))
-            nameText:SetTextColor(1, 1, 1)
-            wideNameText:SetTextColor(1, 1, 1)
-
-            local item = Item:CreateFromItemID(entry.item.itemId)
-            item:ContinueOnItemLoad(function()
-                if generation ~= viewGeneration then return end
-                row.iconButton.texture:SetTexture(item:GetItemIcon() or 134400)
-                local itemName = item:GetItemName() or entry.item.name or ("Item " .. tostring(entry.item.itemId))
-                nameText:SetText(G.L(itemName))
-                wideNameText:SetText(G.L(itemName))
-
-                -- Aktuelle WoW-Versionen können hier statt r, g, b ein
-                -- Farbobjekt als ersten Rückgabewert liefern.
-                local colorOrR, g, b = item:GetItemQualityColor()
-
-                if type(colorOrR) == "table" then
-                    local cr = colorOrR.r
-                    local cg = colorOrR.g
-                    local cb = colorOrR.b
-
-                    if type(cr) == "number"
-                        and type(cg) == "number"
-                        and type(cb) == "number"
-                    then
-                        nameText:SetTextColor(cr, cg, cb)
-                        wideNameText:SetTextColor(cr, cg, cb)
-                    else
-                        nameText:SetTextColor(1, 1, 1)
-                        wideNameText:SetTextColor(1, 1, 1)
-                    end
-                elseif type(colorOrR) == "number"
-                    and type(g) == "number"
-                    and type(b) == "number"
-                then
-                    nameText:SetTextColor(colorOrR, g, b)
-                    wideNameText:SetTextColor(colorOrR, g, b)
-                else
-                    nameText:SetTextColor(1, 1, 1)
-                    wideNameText:SetTextColor(1, 1, 1)
-                end
-            end)
-
-            if entry.source then
-                -- Ein echter Fundort ist aussagekräftiger als der Importer.
-                -- Die Quellenbezeichnung bleibt nur als transparenter Fallback.
-                local sourceLabel = entry.source
-                if entry.provider == "KeystoneLoot" or entry.source == "KeystoneLoot" then
-                    local notes = {}
-                    if entry.socketCount and entry.socketCount > 0 then
-                        table.insert(notes, entry.socketCount == 1 and "Sockel" or (entry.socketCount .. " Sockel"))
-                    end
-                    if entry.enchant and entry.enchant > 0 then
-                        table.insert(notes, "VZ")
-                    end
-                    if #notes > 0 then sourceLabel = sourceLabel .. " • " .. table.concat(notes, ", ") end
-                end
-                sourceText:SetText(G.L(sourceLabel))
-                sourceText:Show()
-            else
-                sourceText:Hide()
-            end
-
-            local owned = slotDef.invSlot and GetInventoryItemID("player", slotDef.invSlot) == entry.item.itemId
-            row.ownedHighlight:SetShown(owned and true or false)
-
-            if entry.bis then
-                local bisName = (entry.item.name or "") .. " |cffe6cc80(BiS)|r"
-                nameText:SetText(G.L(bisName))
-                wideNameText:SetText(G.L(bisName))
-            end
-
-            row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", bisGearFrame, "TOPLEFT", 0, -(yOffset + (i - 1) * ROW_HEIGHT))
-            row:SetPoint("RIGHT", bisGearFrame, "RIGHT", 0, 0)
-            row:Show()
+            RenderItem(entry, {}, "Weitere Empfehlung")
         end
     end
     for j = i + 1, #rows do
         rows[j]:Hide()
     end
 
-    Layout(yOffset + i * ROW_HEIGHT)
+    Layout(i * ROW_HEIGHT)
 end
 
 local function Refresh()
     viewGeneration = viewGeneration + 1
     fallbackText:Hide()
     contextDropdown:Hide()
-    ApplyBisPanelWidth(false)
+    contextLabel:Hide()
 
     local classToken = G.GetSelectedClass()
     local specKey = G.GetSelectedSpec()
 
-    sourceDropdown:SetText(G.L(SOURCE_BY_KEY[selectedSourceKey].label))
+    G.SetDropdownText(sourceDropdown, G.L(SOURCE_BY_KEY[selectedSourceKey].label))
     sourceDropdown:SetupMenu(function(_, rootDescription)
         for _, src in ipairs(SOURCES) do
             rootDescription:CreateRadio(G.L(src.label),
@@ -1612,7 +1637,7 @@ local function Refresh()
     local contextOptions, raw = GetContextOptions(source, classToken, specKey)
 
     if not contextOptions or #contextOptions == 0 then
-        ShowFallback(G.L("Keine BiS-Gear-Daten für diese Spec verfügbar."), CONTROL_AREA_HEIGHT + DD_GAP)
+        ShowFallback(G.L("Keine BiS-Daten für diese Spezialisierung verfügbar."))
         return
     end
 
@@ -1623,12 +1648,13 @@ local function Refresh()
     if not found then selectedContext = contextOptions[1] end
     SaveBisGearView()
 
-    local yOffset = CONTROL_AREA_HEIGHT + DD_GAP
+    contextLabel:Show()
+    contextDropdown:SetEnabled(#contextOptions > 1)
+    G.SetDropdownText(contextDropdown, ContextLabel(selectedContext))
     if #contextOptions > 1 then
-        contextDropdown:SetText(G.L(selectedContext))
         contextDropdown:SetupMenu(function(_, rootDescription)
             for _, c in ipairs(contextOptions) do
-                rootDescription:CreateRadio(G.L(c),
+                rootDescription:CreateRadio(ContextLabel(c),
                     function() return selectedContext == c end,
                     function()
                         -- Nur sichtbare Unterkategorie wechseln.
@@ -1640,22 +1666,22 @@ local function Refresh()
                     end)
             end
         end)
-        contextDropdown:Show()
     end
+    contextDropdown:Show()
 
     local contextEntry = FindContextEntryByLabel(raw, selectedContext)
     if not contextEntry then
-        ShowFallback(G.L("Keine BiS-Gear-Daten für diese Auswahl verfügbar."), yOffset)
+        ShowFallback(G.L("Keine BiS-Daten für diese Auswahl verfügbar."))
         return
     end
 
     local normalizedSlots = source.normalize(contextEntry.slots, classToken, specKey)
-    ApplyBisPanelWidth(HasAlternatives(normalizedSlots))
 
     SyncAlertControls()
-    RenderSlots(normalizedSlots, yOffset)
+    RenderSlots(normalizedSlots)
 end
 
+alerts.onToggle = function() Layout(listHeight, true) end
 G.RegisterTabContent(TAB_KEY, bisGearFrame)
 -- KEIN G.SetActiveTab() hier -- der Standard-Tab beim Öffnen wird von
 -- Content/Guide.lua gesetzt.
@@ -1667,8 +1693,6 @@ if G.RegisterOnActiveTabChanged then
     G.RegisterOnActiveTabChanged(function(tabKey)
         if tabKey == TAB_KEY then
             Refresh()
-        elseif G.ApplyPanelWidth then
-            G.ApplyPanelWidth(true)
         end
     end)
 end

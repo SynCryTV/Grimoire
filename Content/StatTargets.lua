@@ -3,8 +3,10 @@ local L = G.L
 
 local STAT_ORDER = { "mastery", "haste", "crit", "versatility" }
 local STAT_LABELS = {
-    mastery = "Mastery", haste = "Haste", crit = "Critical Strike", versatility = "Versatility",
+    mastery = L("Meisterschaft"), haste = L("Tempo"),
+    crit = L("Kritischer Trefferwert"), versatility = L("Vielseitigkeit"),
 }
+local CONTEXT_LABELS = { ["Mythic+"] = L("Mythisch+"), Raid = L("Raid") }
 local STAT_COMBAT_RATING = {
     mastery = CR_MASTERY,
     haste = CR_HASTE_MELEE, -- Melee/Ranged/Spell-Haste nutzen denselben Rating-Wert
@@ -20,15 +22,17 @@ local body = CreateFrame("Frame", nil, G.GuideSections.statTargets.content)
 body:SetHeight(20)
 
 local CONTEXT_DD_HEIGHT = 24
-local LABEL_HEIGHT = 14
-local BAR_HEIGHT = 12
-local ROW_HEIGHT = LABEL_HEIGHT + 2 + BAR_HEIGHT
-local ROW_GAP = 10
+local LABEL_HEIGHT = 15
+local BAR_HEIGHT = 9
+local ROW_HEIGHT = LABEL_HEIGHT + 3 + BAR_HEIGHT
+local ROW_GAP = 8
 local MAX_ROWS = 4
+local INSET, DELTA_WIDTH, HEADING_HEIGHT = 6, 94, 21
 
 local contextDropdown = CreateFrame("DropdownButton", "GrimoireStatTargetContextDD", body, "WowStyle1DropdownTemplate")
+G.Dropdown(contextDropdown)
 contextDropdown:SetPoint("TOPLEFT", 0, 0)
-contextDropdown:SetPoint("TOPRIGHT", -24, 0)
+contextDropdown:SetPoint("TOPRIGHT", 0, 0)
 contextDropdown:SetHeight(CONTEXT_DD_HEIGHT)
 contextDropdown:Hide()
 
@@ -38,32 +42,59 @@ contextDropdown:Hide()
 -- Specs markiert, bei denen der Mythic-Datensatz zu klein war.
 local dataWarning = CreateFrame("Button", nil, body)
 dataWarning:SetSize(20, 20)
-dataWarning:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, 1)
+dataWarning:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, -2)
 dataWarning:EnableMouse(true)
-local dataWarningText = dataWarning:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+local dataWarningText = G.Label(dataWarning, "GameFontNormalLarge")
 dataWarningText:SetPoint("CENTER", 0, 0)
-dataWarningText:SetText(G.L("!"))
+dataWarningText:SetText("!")
 dataWarningText:SetTextColor(1.0, 0.78, 0.12)
 dataWarning:Hide()
+
+-- Ein Spaltenkopf hält die Ist-/Zielwerte unabhängig vom Vorzeichen der
+-- Abweichung genau untereinander. Die Namen behalten mindestens 150 Punkte.
+local headings = CreateFrame("Frame", nil, body)
+headings:SetHeight(HEADING_HEIGHT)
+local function Heading(text, side, offset)
+    local label = G.Label(headings, "GameFontNormalSmall")
+    label:SetPoint(side, offset, 2)
+    label:SetText(text)
+    G.Tint(label, "accent")
+end
+Heading(L("Attribut"), "LEFT", INSET)
+Heading(L("Ist / Ziel"), "RIGHT", -INSET - DELTA_WIDTH)
+Heading(L("Abweichung"), "RIGHT", -INSET)
+local rule = headings:CreateTexture(nil, "BACKGROUND")
+rule:SetPoint("BOTTOMLEFT", INSET, 3)
+rule:SetPoint("BOTTOMRIGHT", -INSET, 3)
+rule:SetHeight(1)
+rule:SetColorTexture(1, 1, 1)
+G.Tint(rule, "edge", .55)
+headings:Hide()
 
 local rows = {}
 for i = 1, MAX_ROWS do
     local row = CreateFrame("Frame", nil, body)
     row:SetHeight(ROW_HEIGHT)
 
-    local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local label = G.Label(row, "GameFontHighlight")
     label:SetPoint("TOPLEFT", 0, 0)
+    G.Tint(label, "text")
     row.label = label
 
-    local valueText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    valueText:SetPoint("TOPRIGHT", 0, 0)
+    local valueText = G.Label(row, "GameFontHighlight")
+    valueText:SetPoint("TOPRIGHT", -DELTA_WIDTH, 0)
+    G.Tint(valueText, "text")
     row.valueText = valueText
+    local delta = G.Label(row, "GameFontNormalSmall")
+    delta:SetPoint("TOPRIGHT", 0, -1)
+    row.delta = delta
 
     local barBg = row:CreateTexture(nil, "BACKGROUND")
-    barBg:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -2)
+    barBg:SetPoint("TOPLEFT", 0, -(LABEL_HEIGHT + 3))
     barBg:SetPoint("RIGHT", 0, 0)
     barBg:SetHeight(BAR_HEIGHT)
-    barBg:SetColorTexture(0.08, 0.08, 0.08, 1)
+    barBg:SetColorTexture(1, 1, 1, 1)
+    G.Tint(barBg, "edge", .72)
     row.barBg = barBg
 
     local bar = CreateFrame("StatusBar", nil, row)
@@ -72,23 +103,50 @@ for i = 1, MAX_ROWS do
     bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     bar:SetMinMaxValues(0, 1)
     row.bar = bar
+    local trough = bar:CreateTexture(nil, "BACKGROUND")
+    trough:SetAllPoints()
+    trough:SetColorTexture(.025, .02, .035)
+    local glint = bar:CreateTexture(nil, "OVERLAY")
+    glint:SetPoint("TOPLEFT")
+    glint:SetPoint("TOPRIGHT")
+    glint:SetHeight(1)
+    glint:SetColorTexture(1, 1, 1, .17)
 
     -- Zielmarke: senkrechter Strich genau an der Stelle, wo das Wertziel
     -- innerhalb des Balken-Puffers (siehe BAR_HEADROOM) sitzt. Muss auf dem
     -- Balken selbst (nicht auf row) liegen, sonst zeichnet die Füllung des
     -- Balken-Kindrahmens darüber.
-    local tick = bar:CreateTexture(nil, "OVERLAY")
+    -- Der helle Bereich umfasst dieselbe Toleranz wie die Textanzeige.
+    local range = bar:CreateTexture(nil, "OVERLAY", nil, 1)
+    range:SetColorTexture(1, 1, 1)
+    G.Tint(range, "accent", .24)
+    local tick = bar:CreateTexture(nil, "OVERLAY", nil, 3)
     tick:SetWidth(2)
-    tick:SetColorTexture(0.95, 0.86, 0.55, 0.95)
+    tick:SetColorTexture(1, 1, 1, 1)
+    G.Tint(tick, "accent")
     row.tick = tick
+    range:SetPoint("CENTER", tick)
+    range:SetHeight(BAR_HEIGHT - 2)
+    row.range = range
+    local outline = bar:CreateTexture(nil, "OVERLAY", nil, 2)
+    outline:SetPoint("TOPLEFT", tick, -1, 0)
+    outline:SetPoint("BOTTOMRIGHT", tick, 1, 0)
+    outline:SetColorTexture(.04, .025, .01, .8)
+    for _, point in ipairs({ "TOP", "BOTTOM" }) do
+        local cap = bar:CreateTexture(nil, "OVERLAY", nil, 4)
+        cap:SetPoint(point, tick)
+        cap:SetSize(6, 1)
+        cap:SetColorTexture(1, 1, 1)
+        G.Tint(cap, "accent")
+    end
 
     row:Hide()
     rows[i] = row
 end
 
-local fallbackText = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+local fallbackText = G.Label(body, "GameFontHighlightSmall")
 fallbackText:SetJustifyH("LEFT")
-fallbackText:SetTextColor(0.5, 0.5, 0.5)
+G.Tint(fallbackText, "muted")
 fallbackText:Hide()
 
 local currentContext -- "Mythic+" oder "Raid"
@@ -117,13 +175,13 @@ end
 dataWarning:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(L("Begrenzte Raid-Daten"), 1.0, 0.78, 0.12)
-    GameTooltip:AddLine(G.L(" "))
+    GameTooltip:AddLine(" ")
     GameTooltip:AddLine(
         L("Für diese Spec fehlen verlässliche Mythic-Daten. Die Werteziele basieren auf heroischen Logs und können ungenauer sein."),
         0.9, 0.9, 0.9, true
     )
     if self.samples > 0 then
-        GameTooltip:AddLine(G.L(string.format(L("Aktuell verwendete Samples: %d"), self.samples)), 0.65, 0.65, 0.65)
+        GameTooltip:AddLine(string.format(L("Aktuell verwendete Samples: %d"), self.samples), 0.65, 0.65, 0.65)
     end
     GameTooltip:Show()
 end)
@@ -162,19 +220,20 @@ local function HasRestrictedLivePlayerStats()
     return false
 end
 
+local TOLERANCE = .05
 local function ClassifyDelta(current, target)
     -- A zero target is still a target: any positive current value is above it.
     if target <= 0 then return current > 0 and "above" or "at" end
     local ratio = current / target
-    if ratio > 1.05 then return "above"
-    elseif ratio >= 0.95 then return "at"
+    if ratio > 1 + TOLERANCE then return "above"
+    elseif ratio >= 1 - TOLERANCE then return "at"
     else return "below" end
 end
 
 local DELTA_COLORS = {
-    above = { 0.35, 0.65, 1.00 },
-    at    = { 0.40, 1.00, 0.45 },
-    below = { 0.95, 0.40, 0.40 },
+    above = { 0.48, 0.77, 1.00 },
+    at    = { 0.52, 0.90, 0.73 },
+    below = { 1.00, 0.60, 0.45 },
 }
 
 -- Der Balken zeigt nicht nur bis zum Ziel, sondern noch etwas Puffer
@@ -182,12 +241,26 @@ local DELTA_COLORS = {
 -- liegt, statt einfach nur "voll" zu sein.
 local BAR_HEADROOM = 1.3
 
--- Rendert die Wertezeilen unterhalb von yOffset (Platz fuer die
--- Kontext-Dropdown, falls sichtbar). Alle Positionen werden IMMER relativ
--- zu body neu gesetzt -- kein Zwischen-Rahmen, keine Altlasten von vorherigen
--- Refresh()-Laeufen.
+-- Die Markierung folgt der echten Innenbreite, auch beim Skalieren des Fensters.
+local function PlaceTargetTick(bar, width)
+    local row = bar:GetParent()
+    local tick = row.tick
+    local x = width / BAR_HEADROOM
+    row.range:SetWidth(math.max(1, 2 * x * TOLERANCE))
+    tick:ClearAllPoints()
+    tick:SetPoint("TOP", bar, "TOPLEFT", x, 3)
+    tick:SetPoint("BOTTOM", bar, "BOTTOMLEFT", x, -3)
+end
+for _, row in ipairs(rows) do
+    row.bar:SetScript("OnSizeChanged", PlaceTargetTick)
+    PlaceTargetTick(row.bar, row.bar:GetWidth())
+end
+
 local function RenderRows(snapshot, yOffset)
     local visibleCount = 0
+    local height = HEADING_HEIGHT
+    headings:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -yOffset)
+    headings:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, -yOffset)
     for _, statKey in ipairs(STAT_ORDER) do
         local target = snapshot.targets and snapshot.targets[statKey]
         target = tonumber(target)
@@ -201,44 +274,42 @@ local function RenderRows(snapshot, yOffset)
 
             -- Falls Blizzard für einen Ratingtyp temporär noch keinen Wert
             -- liefert, nicht fälschlich "0" anzeigen.
-            local color = current and DELTA_COLORS[ClassifyDelta(current, target)] or { 0.65, 0.65, 0.65 }
-
-            row.label:SetText(G.L(STAT_LABELS[statKey] or statKey))
-            row.valueText:SetText(string.format("%s / %d", current or "–", target))
-            row.valueText:SetTextColor(color[1], color[2], color[3])
-            current = current or 0
-
-            -- StatusBars benötigen einen positiven Maximalwert. Bei einem
-            -- expliziten 0-Ziel bleibt die Zielmarke links, der Balken zeigt
-            -- aber weiterhin den eigenen aktuellen Wert als Füllung.
-            local barMax = target == 0
-                and math.max(current * BAR_HEADROOM, 1)
-                or math.max(target * BAR_HEADROOM, 1)
-            row.bar:SetMinMaxValues(0, barMax)
-            row.bar:SetValue(math.min(current, barMax))
-            row.bar:SetStatusBarColor(color[1], color[2], color[3])
-
-            -- GetWidth() ist direkt nach SetPoint() unzuverlässig (WoW
-            -- berechnet die tatsächliche Breite erst im naechsten Frame).
-            -- Stattdessen die Breite aus der bekannten Panel-Breite ableiten
-            -- (Panel minus die festen Seitenabstände entlang der Kette).
-            local panelWidth = (G.db and G.db.panelWidth) or G.PANEL_WIDTH_DEFAULT
-            local barWidth = panelWidth - 32
-            local tickX = (target / barMax) * barWidth
-            row.tick:ClearAllPoints()
-            row.tick:SetPoint("TOP", row.barBg, "TOPLEFT", tickX, 0)
-            row.tick:SetPoint("BOTTOM", row.barBg, "BOTTOMLEFT", tickX, 0)
-
+            local state = current and ClassifyDelta(current, target)
+            local color = DELTA_COLORS[state] or { 0.65, 0.65, 0.65 }
+            row.label:SetText(STAT_LABELS[statKey])
+            -- Bei Ziel 0 gibt es keine sinnvolle Prozentskala. Nur die beiden
+            -- Werte zeigen, statt bei jedem positiven Ist-Wert denselben Balken.
+            local lineHeight = target == 0 and LABEL_HEIGHT or ROW_HEIGHT
+            row.barBg:SetShown(target > 0)
+            row.bar:SetShown(target > 0)
+            if target == 0 then
+                row.valueText:SetText(tostring(current or "–"))
+                row.delta:SetText(L("Ziel 0"))
+            else
+                -- Die Abweichung bleibt auch ohne Farberkennung eindeutig.
+                row.valueText:SetText(string.format("%s / %d", current or "–", target))
+                row.delta:SetText(not current and "–" or state == "at" and L("Im Ziel (±5 %)")
+                    or string.format("%+d", current - target))
+                local barMax = math.max(target * BAR_HEADROOM, 1)
+                row.bar:SetMinMaxValues(0, barMax)
+                row.bar:SetValue(math.min(current or 0, barMax))
+                row.bar:SetStatusBarColor(color[1], color[2], color[3])
+            end
+            row.delta:SetTextColor(color[1], color[2], color[3])
+            if visibleCount > 1 then height = height + ROW_GAP end
+            row:SetHeight(lineHeight)
             row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -(yOffset + (visibleCount - 1) * (ROW_HEIGHT + ROW_GAP)))
-            row:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+            row:SetPoint("TOPLEFT", body, "TOPLEFT", INSET, -(yOffset + height))
+            row:SetPoint("RIGHT", body, "RIGHT", -INSET, 0)
             row:Show()
+            height = height + lineHeight
         end
     end
     for i = visibleCount + 1, MAX_ROWS do
         rows[i]:Hide()
     end
-    return visibleCount
+    headings:SetShown(visibleCount > 0)
+    return visibleCount > 0 and height + 4 or 0
 end
 
 -- Blendet alle Wertezeilen aus und zeigt stattdessen einen Hinweistext --
@@ -246,11 +317,12 @@ end
 -- gerade sichtbar ist), egal welcher Zustand vorher aktiv war.
 local function ShowFallback(text, yOffset)
     yOffset = yOffset or 0
+    headings:Hide()
     for i = 1, MAX_ROWS do rows[i]:Hide() end
     fallbackText:ClearAllPoints()
     fallbackText:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -yOffset)
     fallbackText:SetPoint("RIGHT", body, "RIGHT", 0, 0)
-    fallbackText:SetText(G.L(text))
+    fallbackText:SetText(text)
     fallbackText:Show()
     body:SetHeight(yOffset + (fallbackText:GetStringHeight() or 14) + 6)
 end
@@ -261,7 +333,7 @@ local function Refresh()
     dataWarning:Hide()
 
     if not G.IsOwnClassSelected() then
-        ShowFallback(G.L(L("Werteziele zeigen nur deine eigenen Live-Werte — nicht verfügbar für eine andere Klasse.")))
+        ShowFallback(L("Werteziele zeigen nur deine eigenen Live-Werte — nicht verfügbar für eine andere Klasse."))
         G.LayoutGuideTab()
         return
     end
@@ -270,7 +342,7 @@ local function Refresh()
     local specKey = G.GetSelectedSpec()
     local specData = GrimoireStatTargets and GrimoireStatTargets[classToken] and GrimoireStatTargets[classToken][specKey]
     if not specData then
-        ShowFallback(G.L(L("Keine Werteziele für diese Spec verfügbar.")))
+        ShowFallback(L("Keine Werteziele für diese Spec verfügbar."))
         G.LayoutGuideTab()
         return
     end
@@ -280,7 +352,7 @@ local function Refresh()
         if specData[ctx] then table.insert(availableContexts, ctx) end
     end
     if #availableContexts == 0 then
-        ShowFallback(G.L(L("Keine Werteziele für diese Spec verfügbar.")))
+        ShowFallback(L("Keine Werteziele für diese Spec verfügbar."))
         G.LayoutGuideTab()
         return
     end
@@ -295,10 +367,11 @@ local function Refresh()
     local hasLimitedData = UpdateDataWarning(snapshot)
     local yOffset = 0
     if #availableContexts > 1 then
-        contextDropdown:SetText(G.L(currentContext))
+        contextDropdown:SetPoint("TOPRIGHT", body, "TOPRIGHT", hasLimitedData and -24 or 0, 0)
+        G.SetDropdownText(contextDropdown, CONTEXT_LABELS[currentContext])
         contextDropdown:SetupMenu(function(_, rootDescription)
             for _, ctx in ipairs(availableContexts) do
-                rootDescription:CreateRadio(L(ctx),
+                rootDescription:CreateRadio(CONTEXT_LABELS[ctx],
                     function() return currentContext == ctx end,
                     function() currentContext = ctx; Refresh() end)
             end
@@ -312,7 +385,7 @@ local function Refresh()
     end
 
     if InCombatLockdown() then
-        ShowFallback(G.L(L("Werteziele können im Kampf nicht aktualisiert werden.")), yOffset)
+        ShowFallback(L("Werteziele können im Kampf nicht aktualisiert werden."), yOffset)
         G.LayoutGuideTab()
         return
     end
@@ -321,24 +394,20 @@ local function Refresh()
     -- eingeschränkten M+-Situationen. Vor dem Rendern vollständig abfangen,
     -- damit weder Rundung noch Balkenberechnung mit secret numbers arbeiten.
     if HasRestrictedLivePlayerStats() then
-        ShowFallback(G.L(L("Werteziele können in diesem Kampfkontext nicht sicher gelesen werden.")), yOffset)
+        ShowFallback(L("Werteziele können in diesem Kampfkontext nicht sicher gelesen werden."), yOffset)
         G.LayoutGuideTab()
         return
     end
 
-    local count = RenderRows(snapshot, yOffset)
-    local rowsHeight = count > 0 and (count * ROW_HEIGHT + (count - 1) * ROW_GAP) or 0
+    local rowsHeight = RenderRows(snapshot, yOffset)
     body:SetHeight(yOffset + rowsHeight)
     G.LayoutGuideTab()
 end
 
 G.SetGuideSectionBody("statTargets", body)
 
-G.RegisterOnDatabaseReady(Refresh)
-G.RegisterOnSelectionChanged(function() Refresh() end)
-G.RegisterOnActiveTabChanged(function(tabKey)
-    if tabKey == "guide" then Refresh() end
-end)
+G.RegisterGuideRefresh(Refresh)
+G.RegisterOnSelectionChanged(Refresh)
 
 local combatWatcher = CreateFrame("Frame")
 combatWatcher:RegisterEvent("PLAYER_REGEN_ENABLED")

@@ -15,7 +15,7 @@ GrimoireMurlokGearData["DRUID"] = {
     { slot = "Ring", item = { itemId = 281029, name = "Band of the Swarmcaller" }, source = "Murlok" },
     { slot = "Ring", item = { itemId = 268249, name = "Vile Alchemist's Band" }, source = "Murlok" },
     { slot = "Trinket", item = { itemId = 281215, name = "Twisted Horror's Tendril" }, source = "Murlok" },
-    { slot = "Trinket", item = { itemId = 270169, name = "Hex Lord's Dooming Idol" }, source = "Murlok" },
+    { slot = "Trinket", item = { itemId = 270164, name = "Gebbo's Bottomless Bag" }, source = "Murlok" },
     { slot = "Main Hand", item = { itemId = 271092, name = "Jan'thrazet, the Soul Fang" }, source = "Murlok" },
     { slot = "Off Hand", item = { itemId = 245769, name = "Aln'hara Lantern" }, source = "Murlok" },
   } },

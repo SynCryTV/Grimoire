@@ -9,4 +9,4 @@ GrimoireStatTargets["EVOKER"]["devastation"] = GrimoireStatTargets["EVOKER"]["de
 GrimoireStatTargets["EVOKER"]["devastation"]["Raid"] = { targets = { crit = 1118, haste = 537, mastery = 803, versatility = 41 }, samples = 98, source = "Warcraft Logs Heroisch-Endboss", limited = true }
 
 GrimoireStatTargets["EVOKER"]["preservation"] = GrimoireStatTargets["EVOKER"]["preservation"] or {}
-GrimoireStatTargets["EVOKER"]["preservation"]["Raid"] = { targets = { crit = 796, haste = 591, mastery = 728, versatility = 108 }, samples = 99, source = "Warcraft Logs Heroisch-Endboss", limited = true }
+GrimoireStatTargets["EVOKER"]["preservation"]["Raid"] = { targets = { crit = 798, haste = 588, mastery = 730, versatility = 105 }, samples = 99, source = "Warcraft Logs Heroisch-Endboss", limited = true }

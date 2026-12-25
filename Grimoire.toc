@@ -3,7 +3,7 @@
 ## Notes: PvE gear, stats, Omnium Folio, enchants, gems and consumables for every specialization. Optional Bloodlust and Power Infusion alerts.
 ## Notes-deDE: PvE-Ausrüstung, Werte, Omnium Folio, Verzauberungen, Edelsteine und Verbrauchsgüter für jede Spezialisierung. Optionale Alarme für Kampfrausch und Seele der Macht.
 ## Author: Ravyniel
-## Version: 6.0.0
+## Version: 6.0.1
 ## SavedVariables: GrimoireDB
 ## SavedVariablesPerCharacter: GrimoireCharDB
 ## IconTexture: Interface\AddOns\Grimoire\icon

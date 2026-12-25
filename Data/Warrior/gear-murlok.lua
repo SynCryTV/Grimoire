@@ -50,7 +50,7 @@ GrimoireMurlokGearData["WARRIOR"] = {
     { slot = "Ring", item = { itemId = 281029, name = "Band of the Swarmcaller" }, source = "Murlok" },
     { slot = "Ring", item = { itemId = 268266, name = "Alluring Bubbleband" }, source = "Murlok" },
     { slot = "Trinket", item = { itemId = 281215, name = "Twisted Horror's Tendril" }, source = "Murlok" },
-    { slot = "Trinket", item = { itemId = 270173, name = "Zul'jin's Guillotine Technique" }, source = "Murlok" },
+    { slot = "Trinket", item = { itemId = 270175, name = "Voracious Heart of Ula'tek" }, source = "Murlok" },
     { slot = "Main Hand", item = { itemId = 268202, name = "Jaw of the Shackled Goddess" }, source = "Murlok" },
     { slot = "Off Hand", item = { itemId = 268196, name = "Venom-Slashed Scuteward" }, source = "Murlok" },
   } },

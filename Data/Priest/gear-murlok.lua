@@ -31,7 +31,7 @@ GrimoireMurlokGearData["PRIEST"] = {
     { slot = "Legs", item = { itemId = 271554, name = "Enveloping Legwraps of the Cosmic Penitent" }, source = "Murlok" },
     { slot = "Feet", item = { itemId = 268255, name = "Cackling Soultreads" }, source = "Murlok" },
     { slot = "Ring", item = { itemId = 268266, name = "Alluring Bubbleband" }, source = "Murlok" },
-    { slot = "Ring", item = { itemId = 268252, name = "Apex Brute's Claw Ring" }, source = "Murlok" },
+    { slot = "Ring", item = { itemId = 240949, name = "Masterwork Sin'dorei Band" }, source = "Murlok" },
     { slot = "Trinket", item = { itemId = 270162, name = "Soulcoiler Ritual Vessel" }, source = "Murlok" },
     { slot = "Trinket", item = { itemId = 270171, name = "Preternatural Antivenom" }, source = "Murlok" },
     { slot = "Main Hand", item = { itemId = 271092, name = "Jan'thrazet, the Soul Fang" }, source = "Murlok" },

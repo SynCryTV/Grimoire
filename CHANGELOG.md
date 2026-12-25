@@ -1,5 +1,11 @@
 # Änderungsverlauf
 
+## 6.0.1
+
+- Updated Mythic+ gear.
+- Updated Mythic+ stat targets.
+- Updated raid stat targets.
+
 ## 6.0.0
 
 ### Grimoire V6

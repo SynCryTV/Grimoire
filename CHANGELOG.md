@@ -1,5 +1,12 @@
 # Änderungsverlauf
 
+## 6.0.2
+
+- Updated Mythic+ gear.
+- Updated Mythic+ stat targets.
+- Updated Omnium Folio.
+- Updated raid stat targets.
+
 ## 6.0.1
 
 - Updated Mythic+ gear.

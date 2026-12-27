@@ -9,4 +9,4 @@ GrimoireStatTargets["WARRIOR"]["fury"] = GrimoireStatTargets["WARRIOR"]["fury"] 
 GrimoireStatTargets["WARRIOR"]["fury"]["Raid"] = { targets = { crit = 673, haste = 919, mastery = 1075, versatility = 28 }, samples = 96, source = "Warcraft Logs Heroisch-Endboss", limited = true }
 
 GrimoireStatTargets["WARRIOR"]["protection"] = GrimoireStatTargets["WARRIOR"]["protection"] or {}
-GrimoireStatTargets["WARRIOR"]["protection"]["Raid"] = { targets = { crit = 886, haste = 1058, mastery = 429, versatility = 135 }, samples = 97, source = "Warcraft Logs Heroisch-Endboss", limited = true }
+GrimoireStatTargets["WARRIOR"]["protection"]["Raid"] = { targets = { crit = 883, haste = 1052, mastery = 439, versatility = 132 }, samples = 97, source = "Warcraft Logs Heroisch-Endboss", limited = true }

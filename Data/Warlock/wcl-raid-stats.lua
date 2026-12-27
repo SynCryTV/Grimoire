@@ -3,7 +3,7 @@ GrimoireStatTargets = GrimoireStatTargets or {}
 GrimoireStatTargets["WARLOCK"] = GrimoireStatTargets["WARLOCK"] or {}
 
 GrimoireStatTargets["WARLOCK"]["affliction"] = GrimoireStatTargets["WARLOCK"]["affliction"] or {}
-GrimoireStatTargets["WARLOCK"]["affliction"]["Raid"] = { targets = { crit = 911, haste = 1086, mastery = 511, versatility = 20 }, samples = 99, source = "Warcraft Logs Heroisch-Endboss", limited = true }
+GrimoireStatTargets["WARLOCK"]["affliction"]["Raid"] = { targets = { crit = 908, haste = 1081, mastery = 518, versatility = 22 }, samples = 99, source = "Warcraft Logs Heroisch-Endboss", limited = true }
 
 GrimoireStatTargets["WARLOCK"]["demonology"] = GrimoireStatTargets["WARLOCK"]["demonology"] or {}
 GrimoireStatTargets["WARLOCK"]["demonology"]["Raid"] = { targets = { crit = 1062, haste = 787, mastery = 612, versatility = 37 }, samples = 100, source = "Warcraft Logs Heroisch-Endboss", limited = true }

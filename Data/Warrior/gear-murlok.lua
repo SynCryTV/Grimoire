@@ -44,7 +44,7 @@ GrimoireMurlokGearData["WARRIOR"] = {
     { slot = "Chest", item = { itemId = 271459, name = "Cuirass of the Jade Warlord" }, source = "Murlok" },
     { slot = "Wrist", item = { itemId = 237834, name = "Spellbreaker's Bracers" }, source = "Murlok" },
     { slot = "Hands", item = { itemId = 271457, name = "Jeweled Gauntlets of the Jade Warlord" }, source = "Murlok" },
-    { slot = "Waist", item = { itemId = 237830, name = "Spellbreaker's Girdle" }, source = "Murlok" },
+    { slot = "Waist", item = { itemId = 268259, name = "Girdle of Toxic Regret" }, source = "Murlok" },
     { slot = "Legs", item = { itemId = 271455, name = "Greaves of the Jade Warlord" }, source = "Murlok" },
     { slot = "Feet", item = { itemId = 237828, name = "Spellbreaker's March" }, source = "Murlok" },
     { slot = "Ring", item = { itemId = 281029, name = "Band of the Swarmcaller" }, source = "Murlok" },

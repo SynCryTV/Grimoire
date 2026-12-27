@@ -17,7 +17,7 @@ GrimoireMurlokGearData["MONK"] = {
     { slot = "Trinket", item = { itemId = 281215, name = "Twisted Horror's Tendril" }, source = "Murlok" },
     { slot = "Trinket", item = { itemId = 270175, name = "Voracious Heart of Ula'tek" }, source = "Murlok" },
     { slot = "Main Hand", item = { itemId = 268215, name = "Abyssal Broodfiend's Bardiche" }, source = "Murlok" },
-    { slot = "Off Hand", item = { itemId = 268206, name = "Slithering Savage's Gavel" }, source = "Murlok" },
+    { slot = "Off Hand", item = { itemId = 171707, name = "Gatecrasher" }, source = "Murlok" },
   } },
   ["mistweaver"] = { bisGear = {
     { slot = "Head", item = { itemId = 271519, name = "Monkey King's Unyielding Visage" }, source = "Murlok" },
@@ -53,6 +53,5 @@ GrimoireMurlokGearData["MONK"] = {
     { slot = "Trinket", item = { itemId = 270175, name = "Voracious Heart of Ula'tek" }, source = "Murlok" },
     { slot = "Trinket", item = { itemId = 281215, name = "Twisted Horror's Tendril" }, source = "Murlok" },
     { slot = "Main Hand", item = { itemId = 268215, name = "Abyssal Broodfiend's Bardiche" }, source = "Murlok" },
-    { slot = "Off Hand", item = { itemId = 193767, name = "Havoc Crusher" }, source = "Murlok" },
   } },
 }

@@ -6,7 +6,7 @@ GrimoireStatTargets["PALADIN"]["holy"] = GrimoireStatTargets["PALADIN"]["holy"] 
 GrimoireStatTargets["PALADIN"]["holy"]["Raid"] = { targets = { crit = 642, haste = 816, mastery = 628, versatility = 197 }, samples = 99, source = "Warcraft Logs Heroisch-Endboss", limited = true }
 
 GrimoireStatTargets["PALADIN"]["protection"] = GrimoireStatTargets["PALADIN"]["protection"] or {}
-GrimoireStatTargets["PALADIN"]["protection"]["Raid"] = { targets = { crit = 954, haste = 928, mastery = 561, versatility = 68 }, samples = 98, source = "Warcraft Logs Heroisch-Endboss", limited = true }
+GrimoireStatTargets["PALADIN"]["protection"]["Raid"] = { targets = { crit = 951, haste = 928, mastery = 566, versatility = 68 }, samples = 98, source = "Warcraft Logs Heroisch-Endboss", limited = true }
 
 GrimoireStatTargets["PALADIN"]["retribution"] = GrimoireStatTargets["PALADIN"]["retribution"] or {}
 GrimoireStatTargets["PALADIN"]["retribution"]["Raid"] = { targets = { crit = 948, haste = 645, mastery = 1086, versatility = 0 }, samples = 95, source = "Warcraft Logs Heroisch-Endboss", limited = true }

@@ -53,6 +53,6 @@ GrimoireMurlokGearData["ROGUE"] = {
     { slot = "Trinket", item = { itemId = 270175, name = "Voracious Heart of Ula'tek" }, source = "Murlok" },
     { slot = "Trinket", item = { itemId = 281215, name = "Twisted Horror's Tendril" }, source = "Murlok" },
     { slot = "Main Hand", item = { itemId = 271093, name = "Zatha'tek, Breath of Corruption" }, source = "Murlok" },
-    { slot = "Off Hand", item = { itemId = 237837, name = "Farstrider's Mercy" }, source = "Murlok" },
+    { slot = "Off Hand", item = { itemId = 275070, name = "Sharpened Lightwood Slasher" }, source = "Murlok" },
   } },
 }

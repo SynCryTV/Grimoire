@@ -1,5 +1,9 @@
 # Grimoire Forever
 
+## 1.0.1
+
+- Updated gear and trinket recommendations for the Forever progression stages.
+
 ## 1.0.0
 
 **Grimoire Forever is ready for WoW Forever 1.60.1.** Open the book with **/grimforever** or click the book icon in your character window or the Auction House. Select your role and build to see recommendations.

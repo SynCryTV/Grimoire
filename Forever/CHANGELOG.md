@@ -1,5 +1,9 @@
 # Grimoire Forever
 
+## 1.0.2
+
+- Updated role guides, including stat priorities and preparation recommendations.
+
 ## 1.0.1
 
 - Updated gear and trinket recommendations for the Forever progression stages.
